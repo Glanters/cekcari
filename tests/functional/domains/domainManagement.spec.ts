@@ -4,7 +4,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
 import Domain from '#models/domain'
 import Page from '#models/page'
-import { createUser } from '#tests/functional/auth/authHelpers'
+import { createSuperadmin, createUser } from '#tests/functional/auth/authHelpers'
 import { createDomain, queuedCrawlDomainIds } from '#tests/functional/domains/domainHelpers'
 import {
     PNG_BYTES,
@@ -38,7 +38,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
         assert,
     }) => {
         fakeRemoteSites(TOKOKU_SITE)
-        const user = await createUser()
+        const user = await createSuperadmin()
 
         const response = await panel(client)
             .post('/api/v1/domains')
@@ -79,7 +79,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: '  PSMS.com  ' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
         response.assertBodyContains({ data: { url: 'https://psms.com', title: 'PSMS Medan' } })
@@ -95,7 +95,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'httponly.id' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
         response.assertBodyContains({ data: { url: 'http://httponly.id', title: 'Hanya HTTP' } })
@@ -116,7 +116,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'psms.id/players/' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
         response.assertBodyContains({
@@ -146,7 +146,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'https://dkwl.b-cdn.net/latoto-kl2' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
         response.assertBodyContains({
@@ -173,7 +173,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'dkwl.b-cdn.net/d/indrabet-kl2/register' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
         response.assertBodyContains({
@@ -199,7 +199,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'https://dkwl.b-cdn.net/lama-kl1' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(422)
         response.assertBodyContains({
@@ -216,7 +216,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
         .with(['psms.id/players', 'http://psms.id/players', 'https://PSMS.id/players/'])
         .run(async ({ client }, duplicate) => {
             fakeRemoteSites()
-            const owner = await createUser()
+            const owner = await createSuperadmin()
             await createDomain({ host: 'psms.id', url: 'https://psms.id/players' }, owner)
 
             const response = await panel(client)
@@ -240,7 +240,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'https://polos.id' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
         response.assertBodyContains({
@@ -264,7 +264,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'https://tokoku.com' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
         response.assertBodyContains({ data: { logo_url: null } })
@@ -286,7 +286,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'https://tokoku.com' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
         response.assertBodyContains({ data: { logo_url: 'https://tokoku.com/logo.svg' } })
@@ -310,7 +310,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'https://tokoku.com' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
         response.assertBodyContains({ data: { logo_url: 'https://tokoku.com/favicon-32.png' } })
@@ -337,7 +337,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'https://tokoku.com' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
         response.assertBodyContains({
@@ -352,7 +352,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'https://mati.com' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(422)
         response.assertBodyContains({
@@ -377,7 +377,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
                 .post('/api/v1/domains')
                 .json({ url: 'https://jebakan.com' })
                 .withCsrfToken()
-                .loginAs(await createUser())
+                .loginAs(await createSuperadmin())
 
             response.assertStatus(422)
             response.assertBodyContains({
@@ -393,7 +393,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'ftp://salah' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(422)
         response.assertBodyContains({
@@ -409,7 +409,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'https://tokoku.com' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(422)
         response.assertBodyContains({
@@ -429,7 +429,7 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
             .post('/api/v1/domains')
             .json({ url: 'https://tokoku.com' })
             .withCsrfToken()
-            .loginAs(await createUser())
+            .loginAs(await createSuperadmin())
 
         response.assertStatus(201)
     })

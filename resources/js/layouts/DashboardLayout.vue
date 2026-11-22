@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { BarChart3, Globe, LogOut, ShieldCheck, Users } from 'lucide-vue-next';
+import { BarChart3, FolderOpen, Globe, LogOut, ShieldCheck, Users } from 'lucide-vue-next';
 import AppLogo from '@/components/AppLogo.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
@@ -16,6 +16,7 @@ const isLoggingOut = ref(false);
 const NAV_ITEMS = [
     { label: 'Domain saya', icon: Globe, to: { name: 'domains.index' }, section: 'domains.', isSuperadminOnly: false },
     { label: 'Statistik', icon: BarChart3, to: { name: 'statistics' }, section: 'statistics', isSuperadminOnly: false },
+    { label: 'Situs', icon: FolderOpen, to: { name: 'sites.index' }, section: 'sites.', isSuperadminOnly: true },
     { label: 'Pengguna', icon: Users, to: { name: 'users.index' }, section: 'users.', isSuperadminOnly: true },
     { label: 'Keamanan', icon: ShieldCheck, to: { name: 'security' }, section: 'security', isSuperadminOnly: true },
 ];
@@ -66,9 +67,11 @@ async function logout() {
                         :class="isActiveSection(item) ? 'bg-white/10 text-ink-50' : 'text-ink-400'"
                         :aria-current="isActiveSection(item) ? 'page' : undefined"
                         :aria-label="item.label"
+                        :title="item.label"
                     >
                         <component :is="item.icon" class="size-4" aria-hidden="true" />
-                        <span class="hidden sm:inline">{{ item.label }}</span>
+                        <!-- Lima menu superadmin baru muat berlabel di layar lebar; di bawahnya cukup ikon. -->
+                        <span class="hidden whitespace-nowrap lg:inline">{{ item.label }}</span>
                     </RouterLink>
                 </nav>
 

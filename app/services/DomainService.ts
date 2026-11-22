@@ -51,7 +51,12 @@ export default class DomainService {
      * lalu crawl pertama dijadwalkan dalam transaksi yang sama. Superadmin boleh mendaftarkan link atas nama
      * member lain lewat ownerId; created_by tetap pengguna yang menambahkan.
      */
-    async create(actor: User, url: string, ownerId: number = actor.id): Promise<Domain> {
+    async create(
+        actor: User,
+        url: string,
+        ownerId: number = actor.id,
+        siteId: number | null = null
+    ): Promise<Domain> {
         const { siteUrl, metadata } = await this.fetchReachableSite(url)
         const logoUrl = await this.iconFinder.find(metadata.icons, siteUrl)
 
@@ -59,6 +64,7 @@ export default class DomainService {
             const domain = await Domain.create(
                 {
                     userId: ownerId,
+                    siteId,
                     url: siteUrl,
                     host: hostOf(url),
                     title: metadata.title,
@@ -206,6 +212,17 @@ export default class DomainService {
         })
 
         return true
+    }
+
+    /**
+     * Memindahkan link ke situs lain; null melepasnya sehingga kembali dikelola pemiliknya saja.
+     */
+    async moveToSite(domain: Domain, editor: User, siteId: number | null): Promise<void> {
+        await db.transaction(async (trx) => {
+            domain.useTransaction(trx)
+            domain.merge({ siteId, updatedBy: editor.id })
+            await domain.save()
+        })
     }
 
     async delete(domain: Domain, editor: User): Promise<void> {

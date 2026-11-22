@@ -4,6 +4,7 @@
 import '#start/routes/search'
 import '#start/routes/panelAuth'
 import '#start/routes/panelDomains'
+import '#start/routes/panelSites'
 import '#start/routes/panelAdmin'
 import '#start/routes/panelStatistics'
 import '#start/routes/pages'

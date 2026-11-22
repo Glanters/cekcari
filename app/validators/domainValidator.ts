@@ -1,5 +1,6 @@
 import vine from '@vinejs/vine'
 import Domain from '#models/domain'
+import Site from '#models/Site'
 import User from '#models/user'
 import {
     MAX_DESCRIPTION_LENGTH,
@@ -15,7 +16,9 @@ export const DOMAIN_OWNER_SCOPES = ['all', 'mine'] as const
 export type DomainOwnerScope = (typeof DOMAIN_OWNER_SCOPES)[number]
 
 // ownerId: pemilik link setelah disimpan; domainId: domain yang sedang diubah (null saat menambah).
-type LinkRuleMeta = { ownerId: number; domainId: number | null }
+// siteMemberId: situs yang dipilih wajib dibagikan ke pengguna ini; null bila boleh situs mana pun
+// (superadmin dengan izin domains.manage_all).
+type LinkRuleMeta = { ownerId: number; domainId: number | null; siteMemberId: number | null }
 
 /**
  * Pemilik boleh menulis alamat polos seperti "psms.com"; skema https dipakai sebagai bawaan.
@@ -66,6 +69,31 @@ const activeOwner = vine.createRule(
     { isAsync: true }
 )
 
+// Situs harus aktif, dan untuk member harus situs yang dibagikan kepadanya.
+const usableSite = vine.createRule(
+    async (value, _options, field) => {
+        const { siteMemberId } = field.meta as Pick<LinkRuleMeta, 'siteMemberId'>
+        const site = await Site.query()
+            .withScopes((scopes) => scopes.active())
+            .where('id', Number(value))
+            .if(siteMemberId !== null, (query) =>
+                query.whereHas('members', (members) =>
+                    members.where('users.id', siteMemberId as number)
+                )
+            )
+            .first()
+
+        if (site === null) {
+            field.report(
+                'Situs tidak ditemukan atau tidak dibagikan kepada Anda.',
+                'usableSite',
+                field
+            )
+        }
+    },
+    { isAsync: true }
+)
+
 const siteUrl = () =>
     vine
         .string()
@@ -73,27 +101,40 @@ const siteUrl = () =>
         .url({ protocols: ['http', 'https'], require_protocol: true })
         .use(linkNotYetRegistered())
 
-const DOMAIN_FIELD_NAMES = { url: 'link situs', user_id: 'pemilik' }
+const DOMAIN_FIELD_NAMES = { url: 'link situs', user_id: 'pemilik', site_id: 'situs' }
 
 export const domainIndexValidator = vine.create({
     q: vine.string().trim().maxLength(100).optional(),
     owner: vine.enum(DOMAIN_OWNER_SCOPES).optional(),
     user_id: vine.number().withoutDecimals().min(1).optional(),
+    site_id: vine.number().withoutDecimals().min(1).optional(),
 })
 
 domainIndexValidator.messagesProvider = localizedMessages({
     q: 'kata pencarian',
     owner: 'cakupan pemilik',
     user_id: 'pemilik',
+    site_id: 'situs',
 })
 
 export const storeDomainValidator = vine.withMetaData<LinkRuleMeta>().create({
     // Hanya untuk pengguna dengan izin domains.manage_all; diperiksa di controller sebelum validasi.
     user_id: vine.number().withoutDecimals().min(1).use(activeOwner()).optional(),
+    // Wajib bagi member (diperiksa di controller); superadmin boleh menambah link tanpa situs.
+    site_id: vine.number().withoutDecimals().min(1).use(usableSite()).optional(),
     url: siteUrl(),
 })
 
 storeDomainValidator.messagesProvider = localizedMessages(DOMAIN_FIELD_NAMES)
+
+/**
+ * Memindahkan link ke situs lain (atau melepasnya dengan null); hanya superadmin.
+ */
+export const domainSiteValidator = vine.withMetaData<Pick<LinkRuleMeta, 'siteMemberId'>>().create({
+    site_id: vine.number().withoutDecimals().min(1).use(usableSite()).nullable(),
+})
+
+domainSiteValidator.messagesProvider = localizedMessages({ site_id: 'situs' })
 
 export const updateDomainValidator = vine.withMetaData<LinkRuleMeta>().create({
     url: siteUrl(),

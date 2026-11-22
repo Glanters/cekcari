@@ -1,9 +1,9 @@
 <script setup>
-import { h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import dayjs from 'dayjs';
 import { FlexRender, tableFeatures, useTable } from '@tanstack/vue-table';
-import { CircleAlert, Globe, Pencil, Search, SearchX, Trash2, X } from 'lucide-vue-next';
+import { CircleAlert, FolderOpen, Globe, Pencil, Search, SearchX, Trash2, X } from 'lucide-vue-next';
 import AddDomainBar from '@/components/AddDomainBar.vue';
 import DomainOwnerPicker from '@/components/DomainOwnerPicker.vue';
 import AppButton from '@/components/AppButton.vue';
@@ -13,6 +13,7 @@ import DomainQuickEditDialog from '@/components/DomainQuickEditDialog.vue';
 import DomainAvatar from '@/components/DomainAvatar.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import SiteAddress from '@/components/SiteAddress.vue';
+import SitePicker from '@/components/SitePicker.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import http from '@/lib/http';
 import { getErrorMessage } from '@/lib/apiErrors';
@@ -29,7 +30,7 @@ const SEARCH_DELAY_MS = 300;
 // Superadmin melihat situs semua member; filter ini memilih semua situs atau hanya miliknya.
 const OWNER_FILTERS = [
     { value: 'all', label: 'Semua member' },
-    { value: 'mine', label: 'Situs saya' },
+    { value: 'mine', label: 'Link saya' },
 ];
 
 const COLUMN_CLASSES = {
@@ -53,6 +54,11 @@ const registeredCount = ref(0);
 const authStore = useAuthStore();
 const ownerFilter = ref('all');
 const newSiteOwner = ref(null);
+// Situs (grup) tujuan link baru. Member wajib memilih salah satu situs yang dibagikan kepadanya.
+const targetSite = ref(null);
+const siteFilter = ref(null);
+// null sampai daftar situs selesai dimuat; dipakai untuk member yang belum dibagikan situs apa pun.
+const sharedSiteTotal = ref(null);
 const editingDomain = ref(null);
 const isEditDialogOpen = ref(false);
 let latestRequestId = 0;
@@ -67,7 +73,7 @@ function lastUpdatedLabel(domain) {
 const columns = [
     {
         id: 'site',
-        header: 'Situs',
+        header: 'Link',
         cell: ({ row }) =>
             h('div', { class: 'flex min-w-0 items-center gap-3.5' }, [
                 h(DomainAvatar, { logoUrl: row.original.logo_url, name: row.original.title }),
@@ -90,6 +96,12 @@ const columns = [
                             : null,
                     ]),
                     h('p', { class: 'truncate text-xs' }, h(SiteAddress, { url: row.original.url })),
+                    row.original.site
+                        ? h('p', { class: 'mt-1 flex min-w-0 items-center gap-1 text-xs text-ink-500' }, [
+                              h(FolderOpen, { class: 'size-3.5 shrink-0 text-brand-600', 'aria-hidden': 'true' }),
+                              h('span', { class: 'truncate' }, row.original.site.name),
+                          ])
+                        : null,
                     authStore.isSuperadmin && !isOwnSite(row.original)
                         ? h('p', { class: 'mt-0.5 truncate text-xs text-ink-500 lg:hidden' }, `Milik ${row.original.owner.name}`)
                         : null,
@@ -168,6 +180,18 @@ const visibleColumns = authStore.isSuperadmin ? columns : columns.filter((column
 const table = useTable({ features: tableFeatures({}), columns: visibleColumns, data: domains });
 
 watch(ownerFilter, () => loadDomains(1));
+watch(siteFilter, () => loadDomains(1));
+
+// Member dengan satu situs langsung memakainya; dengan beberapa situs, ia memilih sendiri.
+function handleSitesLoaded({ sites, total }) {
+    sharedSiteTotal.value = total;
+
+    if (!authStore.isSuperadmin && total === 1 && targetSite.value === null) {
+        targetSite.value = sites[0];
+    }
+}
+
+const isMemberWithoutSites = computed(() => !authStore.isSuperadmin && sharedSiteTotal.value === 0);
 
 async function loadDomains(page = pagination.value.page) {
     const requestId = ++latestRequestId;
@@ -177,7 +201,13 @@ async function loadDomains(page = pagination.value.page) {
 
     try {
         const response = await http.get('/domains', {
-            params: { page, per_page: PER_PAGE, q: keyword || undefined, owner: authStore.isSuperadmin ? ownerFilter.value : undefined },
+            params: {
+                page,
+                per_page: PER_PAGE,
+                q: keyword || undefined,
+                owner: authStore.isSuperadmin ? ownerFilter.value : undefined,
+                site_id: siteFilter.value?.id ?? undefined,
+            },
         });
 
         // Jawaban dari ketikan sebelumnya yang datang terlambat diabaikan.
@@ -228,11 +258,11 @@ function applyDomainUpdate(updatedDomain) {
 
 async function handleBatchFinished({ addedCount, totalCount }) {
     if (addedCount === totalCount) {
-        toast.success(`${addedCount} situs ditambahkan`, 'Semua sudah tampil di pencarian CekCari.');
+        toast.success(`${addedCount} link ditambahkan`, 'Semua sudah tampil di pencarian CekCari.');
     } else if (addedCount > 0) {
-        toast.info(`${addedCount} dari ${totalCount} situs ditambahkan`, 'Lihat alasan situs yang gagal di daftar hasil.');
+        toast.info(`${addedCount} dari ${totalCount} link ditambahkan`, 'Lihat alasan link yang gagal di daftar hasil.');
     } else {
-        toast.error('Tidak ada situs yang ditambahkan', 'Lihat alasannya di daftar hasil.');
+        toast.error('Tidak ada link yang ditambahkan', 'Lihat alasannya di daftar hasil.');
     }
 
     if (addedCount > 0) {
@@ -270,18 +300,46 @@ onMounted(() => loadDomains(1));
             <div class="pointer-events-none absolute inset-0 -z-10 bg-grid-fade" aria-hidden="true" />
             <div class="mx-auto max-w-6xl px-4 pt-10 pb-12 sm:px-6 sm:pt-14 sm:pb-16">
                 <h1 id="domains-heading" class="font-display text-3xl font-semibold tracking-tight text-ink-50 sm:text-4xl">
-                    {{ authStore.isSuperadmin && ownerFilter === 'all' ? 'Semua situs' : 'Domain saya' }}
+                    {{ authStore.isSuperadmin && ownerFilter === 'all' ? 'Semua link' : 'Domain saya' }}
                 </h1>
                 <p class="mt-2 text-ink-400">
                     <template v-if="hasLoadedOnce && !errorMessage">
                         <span class="font-mono text-brand-300">{{ registeredCount }}</span>
-                        situs terdaftar di CekCari.
+                        link terdaftar di CekCari.
                     </template>
-                    Tambahkan satu atau beberapa situs sekaligus.
+                    Tambahkan satu atau beberapa link sekaligus.
                 </p>
                 <div class="mt-7 max-w-2xl">
-                    <DomainOwnerPicker v-if="authStore.isSuperadmin" v-model="newSiteOwner" class="mb-3" />
-                    <AddDomainBar :owner-id="newSiteOwner?.id ?? null" @finished="handleBatchFinished" />
+                    <p
+                        v-if="isMemberWithoutSites"
+                        class="flex items-start gap-3 rounded-3xl border border-white/10 bg-white/5 p-4 text-sm text-ink-300"
+                        role="status"
+                    >
+                        <FolderOpen class="mt-0.5 size-5 shrink-0 text-brand-300" aria-hidden="true" />
+                        <span>
+                            <span class="block font-semibold text-ink-50">Belum ada situs untuk Anda</span>
+                            Link hanya bisa ditambahkan ke situs yang dibagikan kepada Anda. Minta superadmin
+                            membagikan situs.
+                        </span>
+                    </p>
+                    <template v-else>
+                        <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                            <span id="target-site-label" class="text-ink-400">Tambahkan ke situs</span>
+                            <SitePicker
+                                v-model="targetSite"
+                                label-id="target-site-label"
+                                :placeholder="authStore.isSuperadmin ? 'Tanpa situs' : 'Pilih situs'"
+                                :is-clearable="authStore.isSuperadmin"
+                                @loaded="handleSitesLoaded"
+                            />
+                        </div>
+                        <DomainOwnerPicker v-if="authStore.isSuperadmin" v-model="newSiteOwner" class="mb-3" />
+                        <AddDomainBar
+                            :owner-id="newSiteOwner?.id ?? null"
+                            :site-id="targetSite?.id ?? null"
+                            @finished="handleBatchFinished"
+                        />
+                    </template>
                 </div>
             </div>
         </section>
@@ -313,11 +371,21 @@ onMounted(() => loadDomains(1));
                         <X class="size-4" />
                     </button>
                 </div>
+                <div class="flex w-full items-center gap-2 sm:w-auto">
+                    <span id="site-filter-label" class="sr-only">Saring menurut situs</span>
+                    <SitePicker
+                        v-model="siteFilter"
+                        tone="light"
+                        label-id="site-filter-label"
+                        placeholder="Semua situs"
+                        is-clearable
+                    />
+                </div>
                 <div
                     v-if="authStore.isSuperadmin"
                     class="flex rounded-full border border-ink-200 bg-surface p-1 shadow-card sm:order-last"
                     role="group"
-                    aria-label="Saring pemilik situs"
+                    aria-label="Saring pemilik link"
                 >
                     <button
                         v-for="filter in OWNER_FILTERS"

@@ -25,6 +25,8 @@ export const PERMISSIONS = {
     manageAllDomains: 'domains.manage_all',
     // Jumlah pengunjung situs dan klik semua situs (member hanya melihat klik situs miliknya).
     viewAllStatistics: 'statistics.view_all',
+    // Membuat situs (grup link) dan membagikannya ke member.
+    manageSites: 'sites.manage',
 } as const
 
 export type PermissionName = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

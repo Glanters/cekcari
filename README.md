@@ -52,6 +52,14 @@ Prasyarat: Node.js 24+, Docker.
 3. Domain langsung tampil di pencarian; crawl pertama masuk antrean (PostgreSQL, dalam transaksi yang sama). Crawler menelusuri maksimal `CRAWLER_MAX_PAGES` halaman pada host yang sama, mematuhi `robots.txt`, dan memperbarui judul/deskripsi/tag setiap kali berjalan (otomatis tiap minggu atau lewat tombol **Perbarui data sekarang**).
 4. Satu domain boleh punya beberapa entri dengan path berbeda (mis. `dkwl.b-cdn.net/latoto-kl1` dan `/latoto-kl2`), tetapi link yang sama hanya bisa didaftarkan sekali (http/https, huruf besar, dan garis miring penutup dianggap sama). Bila link punya path, crawler hanya menelusuri halaman di bawah path itu. Tidak ada verifikasi kepemilikan.
 
+## Situs: link dibagi per member
+
+Superadmin mengelompokkan link ke dalam **situs** (mis. "Indrabet") lalu membagikan situs itu ke satu atau beberapa member.
+
+- Member hanya melihat dan mengelola link di situs yang dibagikan kepadanya, dan wajib memilih salah satu situs itu saat menambah link (bila hanya punya satu situs, langsung terpilih). Semua member satu situs bisa mengelola semua link di dalamnya. Statistik klik member mengikuti aturan yang sama.
+- Link lama yang belum masuk situs tetap dikelola pemiliknya. Superadmin memasukkannya ke situs dari halaman detail link (kartu **Situs** → *Pindahkan*).
+- Menghapus situs tidak menghapus linknya: link dilepas dari situs dan kembali dikelola pemiliknya.
+
 ## Urutan hasil dan promosi
 
 - **Rolling:** halaman pencarian mengirim `seed` acak milik pengunjung (disimpan di `sessionStorage`, berganti tiap 30 menit). Hasil diurutkan `md5(id || seed)`, jadi tiap pengunjung melihat urutan berbeda tetapi halaman 2, 3, dst. tetap konsisten. Tanpa `seed` (pemanggil API langsung) hasil diurutkan menurut kecocokan.
@@ -119,7 +127,8 @@ Tidak ada pendaftaran atau kata sandi lokal. Alurnya:
 
 Peran disimpan di tabel roles/permissions (seperti lacak-hp dan revenue): `superadmin` dan `member`. Superadmin bisa:
 
-- melihat dan mengelola situs **semua member**: daftar situs menampilkan pemiliknya (filter *Semua member* / *Situs saya*), dan saat menambah situs superadmin bisa memilih member pemiliknya; member tetap hanya melihat dan mengelola situs miliknya sendiri,
+- melihat dan mengelola link **semua member**: daftar link menampilkan pemiliknya (filter *Semua member* / *Link saya*), dan saat menambah link superadmin bisa memilih member pemiliknya,
+- membuat **Situs** (grup link, mis. satu merek) di menu **Situs** dan membagikannya ke satu atau beberapa member,
 - mengaktifkan/menonaktifkan akun (akun yang dinonaktifkan langsung keluar dari sesi yang sedang berjalan),
 - menjadikan akun lain superadmin atau member (tidak bisa mengubah atau menonaktifkan dirinya sendiri),
 - **mereset 2FA** pengguna yang ponselnya hilang/ganti (menu **Pengguna** → *Reset 2FA*): kunci dan recovery code lama langsung tidak berlaku, dan saat 2FA diwajibkan pengguna diminta memindai QR baru ketika masuk berikutnya,

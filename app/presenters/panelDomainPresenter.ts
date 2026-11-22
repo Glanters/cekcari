@@ -9,7 +9,7 @@ function isoOf(value: DateTime | null): string | null {
 
 /**
  * Tampilan domain di panel (padanan OwnedDomainResource), ditambah pemilik dan hak kelola supaya
- * superadmin yang melihat situs member tahu siapa pemiliknya. Relasi user dan tags serta jumlah
+ * superadmin yang melihat situs member tahu siapa pemiliknya. Relasi user, site, dan tags serta jumlah
  * pages ($extras.pages_count) wajib sudah dimuat.
  */
 export function presentPanelDomain(domain: Domain, canManage: boolean) {
@@ -30,6 +30,8 @@ export function presentPanelDomain(domain: Domain, canManage: boolean) {
         last_crawled_at: isoOf(domain.lastCrawledAt),
         pages_count: Number(domain.$extras.pages_count ?? 0),
         owner: { id: domain.user.id, name: domain.user.name, email: domain.user.email },
+        // Situs (grup) tempat link ini berada; null untuk link lama yang belum dimasukkan ke situs.
+        site: domain.site ? { id: domain.site.id, name: domain.site.name } : null,
         can_manage: canManage,
         created_at: isoOf(domain.createdAt),
         updated_at: isoOf(domain.updatedAt),

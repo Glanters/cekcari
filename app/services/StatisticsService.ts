@@ -1,6 +1,8 @@
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import { statistics } from '#config/cekcari'
+import type User from '#models/user'
+import { whereAccessibleTo } from '#services/domainAccess'
 
 export const STATISTICS_RANGES = ['today', '7d', '30d', 'all'] as const
 export type StatisticsRange = (typeof STATISTICS_RANGES)[number]
@@ -37,7 +39,8 @@ export function rangeStart(range: StatisticsRange, now = DateTime.now()): DateTi
 }
 
 /**
- * ownerId null berarti semua situs (superadmin); selain itu hanya situs milik akun tersebut.
+ * viewer null berarti semua link (superadmin); selain itu hanya link yang boleh diakses pengguna itu
+ * (di situs yang dibagikan kepadanya, atau link lamanya sendiri).
  */
 export default class StatisticsService {
     async visitorTotals(range: StatisticsRange): Promise<{ unique: number; visits: number }> {
@@ -55,7 +58,7 @@ export default class StatisticsService {
     }
 
     async clickTotals(
-        ownerId: number | null,
+        viewer: User | null,
         range: StatisticsRange
     ): Promise<{ total: number; unique: number }> {
         const start = rangeStart(range)
@@ -63,7 +66,7 @@ export default class StatisticsService {
             .from('domain_clicks as c')
             .join('domains as d', 'd.id', 'c.domain_id')
             .whereNull('d.deleted_at')
-            .if(ownerId !== null, (query) => query.where('d.user_id', ownerId!))
+            .if(viewer !== null, (query) => whereAccessibleTo(query, viewer!, 'd'))
             .if(start !== null, (query) => query.where('c.clicked_at', '>=', start!.toJSDate()))
             .select(
                 db.raw('count(*) as total_clicks'),
@@ -78,7 +81,7 @@ export default class StatisticsService {
      * Semua situs (termasuk yang belum pernah diklik), urut dari klik terbanyak.
      */
     async domainClicks(
-        ownerId: number | null,
+        viewer: User | null,
         range: StatisticsRange,
         page: number,
         perPage: number
@@ -88,7 +91,7 @@ export default class StatisticsService {
             db
                 .from('domains as d')
                 .whereNull('d.deleted_at')
-                .if(ownerId !== null, (query) => query.where('d.user_id', ownerId!))
+                .if(viewer !== null, (query) => whereAccessibleTo(query, viewer!, 'd'))
 
         const countRow = await scopedDomains().count('* as total').first()
         const rows = await scopedDomains()

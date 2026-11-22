@@ -6,6 +6,7 @@ import AppButton from '@/components/AppButton.vue';
 import AppInput from '@/components/AppInput.vue';
 import DomainAvatar from '@/components/DomainAvatar.vue';
 import DomainDetailsForm from '@/components/DomainDetailsForm.vue';
+import DomainSiteCard from '@/components/DomainSiteCard.vue';
 import DomainStatusPanel from '@/components/DomainStatusPanel.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PromotionToggle from '@/components/PromotionToggle.vue';
@@ -225,6 +226,7 @@ const isOtherMembersSite = computed(() => domain.value !== null && domain.value.
                 </div>
 
                 <aside class="flex flex-col gap-6 lg:col-span-1">
+                    <DomainSiteCard :domain="domain" :can-move="authStore.isSuperadmin" @updated="applyStatusUpdate" />
                     <PromotionToggle v-if="domain.can_manage" :domain="domain" @updated="applyStatusUpdate" />
                     <DomainStatusPanel :domain="domain" @updated="applyStatusUpdate" />
                 </aside>

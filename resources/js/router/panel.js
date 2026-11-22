@@ -37,6 +37,12 @@ const routes = [
                 meta: { title: 'Statistik' },
             },
             {
+                path: 'situs',
+                name: 'sites.index',
+                component: () => import('@/pages/SiteListPage.vue'),
+                meta: { title: 'Situs', requiresSuperadmin: true },
+            },
+            {
                 path: 'pengguna',
                 name: 'users.index',
                 component: () => import('@/pages/UserListPage.vue'),

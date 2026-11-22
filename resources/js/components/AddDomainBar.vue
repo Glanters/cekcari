@@ -10,6 +10,8 @@ import { MAX_SITES_PER_BATCH, parseSiteAddresses } from '@/lib/siteAddress';
 const props = defineProps({
     // Diisi superadmin yang mendaftarkan situs atas nama member; null berarti untuk diri sendiri.
     ownerId: { type: Number, default: null },
+    // Situs (grup) tujuan link baru; wajib bagi member, boleh null bagi superadmin.
+    siteId: { type: Number, default: null },
 });
 
 const emit = defineEmits(['finished']);
@@ -37,7 +39,7 @@ const buttonLabel = computed(() => {
         return `Memproses ${processedCount.value}/${queue.value.length}…`;
     }
 
-    return entries.value.length > 1 ? `Tambahkan ${entries.value.length} situs` : 'Tambahkan';
+    return entries.value.length > 1 ? `Tambahkan ${entries.value.length} link` : 'Tambahkan';
 });
 
 async function addSite(item) {
@@ -45,13 +47,18 @@ async function addSite(item) {
     item.message = 'Membaca situs…';
 
     try {
-        const response = await http.post('/domains', { url: item.address, user_id: props.ownerId ?? undefined });
+        const response = await http.post('/domains', {
+            url: item.address,
+            user_id: props.ownerId ?? undefined,
+            site_id: props.siteId ?? undefined,
+        });
         item.status = 'added';
         item.message = response.data.data.title;
         item.domainId = response.data.data.id;
     } catch (error) {
         item.status = 'failed';
-        item.message = getFieldErrors(error).url ?? getFieldErrors(error).user_id ?? getErrorMessage(error);
+        const fieldErrors = getFieldErrors(error);
+        item.message = fieldErrors.url ?? fieldErrors.site_id ?? fieldErrors.user_id ?? getErrorMessage(error);
     }
 }
 
@@ -68,7 +75,7 @@ async function submit() {
     }
 
     if (entries.value.length > MAX_SITES_PER_BATCH) {
-        errorMessage.value = `Maksimal ${MAX_SITES_PER_BATCH} situs sekali tambah. Saat ini ada ${entries.value.length}.`;
+        errorMessage.value = `Maksimal ${MAX_SITES_PER_BATCH} link sekali tambah. Saat ini ada ${entries.value.length}.`;
 
         return;
     }
@@ -133,7 +140,7 @@ function clearQueue() {
                 <template v-if="errorMessage">{{ errorMessage }}</template>
                 <template v-else>
                     Cukup tulis alamatnya, misalnya <span class="font-mono text-ink-300">psms.com</span>. Untuk
-                    beberapa situs sekaligus, tempel satu per baris (Shift+Enter untuk baris baru).
+                    beberapa link sekaligus, tempel satu per baris (Shift+Enter untuk baris baru).
                 </template>
             </p>
         </form>

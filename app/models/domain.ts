@@ -3,6 +3,7 @@ import { BaseModel, belongsTo, column, hasMany, manyToMany, scope } from '@adoni
 import type { BelongsTo, HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import User from '#models/user'
 import Page from '#models/page'
+import Site from '#models/Site'
 import Tag from '#models/tag'
 
 export const CRAWL_STATUSES = ['pending', 'crawling', 'done', 'failed', 'redirected'] as const
@@ -14,6 +15,10 @@ export default class Domain extends BaseModel {
 
     @column()
     declare userId: number
+
+    // Situs (grup) tempat link ini berada; null untuk link lama yang masih dikelola pemiliknya saja.
+    @column()
+    declare siteId: number | null
 
     @column()
     declare url: string
@@ -68,6 +73,9 @@ export default class Domain extends BaseModel {
 
     @belongsTo(() => User)
     declare user: BelongsTo<typeof User>
+
+    @belongsTo(() => Site)
+    declare site: BelongsTo<typeof Site>
 
     @hasMany(() => Page)
     declare pages: HasMany<typeof Page>

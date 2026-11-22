@@ -6,7 +6,7 @@ import { paginated, paginationOf } from '#support/apiResponse'
 import { statisticsIndexValidator } from '#validators/statisticsValidator'
 
 /**
- * Superadmin: jumlah pengunjung situs dan klik semua situs. Member: klik situs miliknya saja,
+ * Superadmin: jumlah pengunjung situs dan klik semua situs. Member: klik link yang boleh dikelolanya saja,
  * tanpa angka pengunjung keseluruhan.
  */
 @inject()
@@ -18,12 +18,12 @@ export default class StatisticsController {
         const { range = '7d' } = await ctx.request.validateUsing(statisticsIndexValidator)
         const { page, perPage } = paginationOf(ctx, 20)
         const canViewAll = await hasPermission(user, PERMISSIONS.viewAllStatistics)
-        const ownerId = canViewAll ? null : user.id
+        const viewer = canViewAll ? null : user
 
         const [visitors, clicks, domainClicks] = await Promise.all([
             canViewAll ? this.statistics.visitorTotals(range) : Promise.resolve(null),
-            this.statistics.clickTotals(ownerId, range),
-            this.statistics.domainClicks(ownerId, range, page, perPage),
+            this.statistics.clickTotals(viewer, range),
+            this.statistics.domainClicks(viewer, range, page, perPage),
         ])
 
         const items = domainClicks.rows.map((row) => ({
