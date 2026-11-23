@@ -174,7 +174,7 @@ const isOtherMembersSite = computed(() => domain.value !== null && domain.value.
                             <ArrowUpRight class="size-3.5 shrink-0 text-ink-500" aria-hidden="true" />
                             <span class="sr-only">(buka situs di tab baru)</span>
                         </a>
-                        <StatusBadge :status="domain.crawl_status" />
+                        <StatusBadge :status="domain.crawl_status" :is-blocked="domain.nawala_status === 'blocked'" />
                     </div>
                     <p v-if="isOtherMembersSite" class="mt-2 text-sm text-ink-500">
                         Milik <span class="font-medium text-ink-800">{{ domain.owner.name }}</span>

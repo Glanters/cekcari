@@ -105,7 +105,7 @@ const columns = [
                     authStore.isSuperadmin && !isOwnSite(row.original)
                         ? h('p', { class: 'mt-0.5 truncate text-xs text-ink-500 lg:hidden' }, `Milik ${row.original.owner.name}`)
                         : null,
-                    h('div', { class: 'mt-1.5 sm:hidden' }, h(StatusBadge, { status: row.original.crawl_status })),
+                    h('div', { class: 'mt-1.5 sm:hidden' }, h(StatusBadge, { status: row.original.crawl_status, isBlocked: row.original.nawala_status === 'blocked' })),
                 ]),
             ]),
     },
@@ -125,7 +125,7 @@ const columns = [
         header: 'Status',
         cell: ({ row }) =>
             h('div', { class: 'flex flex-col items-start gap-1' }, [
-                h(StatusBadge, { status: row.original.crawl_status }),
+                h(StatusBadge, { status: row.original.crawl_status, isBlocked: row.original.nawala_status === 'blocked' }),
                 row.original.redirected_to
                     ? h('span', { class: 'max-w-40 truncate font-mono text-xs text-ink-500' }, `ke ${hostOf(row.original.redirected_to)}`)
                     : null,

@@ -83,7 +83,7 @@ async function saveLink() {
                         </DialogTitle>
                         <DialogDescription class="mt-1 flex flex-wrap items-center gap-2 text-xs">
                             <SiteAddress :url="domain.url" class="truncate" />
-                            <StatusBadge :status="domain.crawl_status" />
+                            <StatusBadge :status="domain.crawl_status" :is-blocked="domain.nawala_status === 'blocked'" />
                         </DialogDescription>
                     </div>
                     <DialogClose
