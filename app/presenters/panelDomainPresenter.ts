@@ -28,6 +28,8 @@ export function presentPanelDomain(domain: Domain, canManage: boolean) {
         crawl_status: domain.crawlStatus,
         redirected_to: domain.redirectedTo,
         last_crawled_at: isoOf(domain.lastCrawledAt),
+        nawala_status: domain.nawalaStatus,
+        nawala_checked_at: isoOf(domain.nawalaCheckedAt),
         pages_count: Number(domain.$extras.pages_count ?? 0),
         owner: { id: domain.user.id, name: domain.user.name, email: domain.user.email },
         // Situs (grup) tempat link ini berada; null untuk link lama yang belum dimasukkan ke situs.

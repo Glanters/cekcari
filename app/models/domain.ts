@@ -9,6 +9,9 @@ import Tag from '#models/tag'
 export const CRAWL_STATUSES = ['pending', 'crawling', 'done', 'failed', 'redirected'] as const
 export type CrawlStatus = (typeof CRAWL_STATUSES)[number]
 
+export const NAWALA_STATUSES = ['safe', 'blocked'] as const
+export type NawalaStatus = (typeof NAWALA_STATUSES)[number]
+
 export default class Domain extends BaseModel {
     @column({ isPrimary: true })
     declare id: number
@@ -48,6 +51,13 @@ export default class Domain extends BaseModel {
     @column.dateTime()
     declare lastCrawledAt: DateTime | null
 
+    // Hasil cek Nawala terakhir; null bila belum pernah dicek atau layanan cek belum dikonfigurasi.
+    @column()
+    declare nawalaStatus: NawalaStatus | null
+
+    @column.dateTime()
+    declare nawalaCheckedAt: DateTime | null
+
     // Terisi bila pemilik mengubah deskripsi/tag sendiri; crawl berkala lalu tidak menimpanya.
     @column.dateTime()
     declare descriptionEditedAt: DateTime | null
@@ -85,5 +95,12 @@ export default class Domain extends BaseModel {
 
     static active = scope((query) => {
         query.whereNull('domains.deleted_at')
+    })
+
+    // Yang tampil di pencarian publik: aktif dan tidak terdaftar di Nawala. Belum dicek (null) tetap tampil.
+    static searchable = scope((query) => {
+        query
+            .whereNull('domains.deleted_at')
+            .whereRaw("domains.nawala_status IS DISTINCT FROM 'blocked'")
     })
 }

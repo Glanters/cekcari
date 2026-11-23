@@ -42,6 +42,28 @@ test.group('API pencarian', (group) => {
         })
     })
 
+    test('menyembunyikan domain yang terblokir Nawala, termasuk yang dipromosikan', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({ title: 'Kopi Aman', host: 'kopiaman.id', nawalaStatus: 'safe' })
+        await createDomain({ title: 'Kopi Baru', host: 'kopibaru.id', nawalaStatus: null })
+        await createDomain({ title: 'Kopi Blokir', host: 'kopiblokir.id', nawalaStatus: 'blocked' })
+        await createDomain({
+            title: 'Kopi Promo Blokir',
+            host: 'kopipromo.id',
+            nawalaStatus: 'blocked',
+            isPromoted: true,
+        })
+
+        const response = await search(client).get('/api/v1/search-results?q=kopi')
+
+        response.assertStatus(200)
+        const hosts = (response.body().data.items as ResultItem[]).map((item) => item.host)
+        assert.sameMembers(hosts, ['kopiaman.id', 'kopibaru.id'])
+        assert.isNull(response.body().data.promoted ?? null)
+    })
+
     test('menemukan domain dari isi halaman hasil crawl beserta cuplikan bersorot', async ({
         client,
         assert,

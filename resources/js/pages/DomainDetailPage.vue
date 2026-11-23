@@ -50,6 +50,10 @@ async function loadDomain() {
     try {
         const response = await http.get(`/domains/${props.id}`);
         applyDomainUpdate(response.data.data);
+
+        if (domain.value.nawala_status === 'blocked') {
+            toast.error('Link terblokir Nawala', `${domain.value.host} terdaftar di Nawala dan mungkin tidak bisa dibuka pengunjung.`);
+        }
     } catch (error) {
         loadErrorMessage.value = getErrorMessage(error);
     } finally {

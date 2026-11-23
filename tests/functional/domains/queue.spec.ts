@@ -6,15 +6,11 @@ import { DateTime } from 'luxon'
 import { dispatchDomainCrawl } from '#jobs/crawlDomainDispatch'
 import { QUEUE_JOBS } from '#jobs/registry'
 import DomainService from '#services/DomainService'
+import NawalaChecker from '#services/NawalaChecker'
 import { dispatch, type JobPayload } from '#services/queue'
 import QueueWorker, { STALE_RESERVATION_SECONDS, type QueueJob } from '#services/QueueWorker'
 import { createDomain, queuedCrawlDomainIds } from '#tests/functional/domains/domainHelpers'
-import {
-    fakeDns,
-    fakeRemoteSites,
-    htmlPage,
-    restoreRemoteFakes,
-} from '#tests/fakes/remoteSites'
+import { fakeDns, fakeRemoteSites, htmlPage, restoreRemoteFakes } from '#tests/fakes/remoteSites'
 
 const handledPayloads: JobPayload[] = []
 const failedPayloads: JobPayload[] = []
@@ -48,7 +44,10 @@ test.group('Antrean PostgreSQL', (group) => {
         failedPayloads.length = 0
         fakeDns()
 
-        return () => restoreRemoteFakes()
+        return () => {
+            restoreRemoteFakes()
+            app.container.restore(NawalaChecker)
+        }
     })
 
     test('pekerjaan dengan kunci yang sama tidak dicatat dua kali selama belum selesai', async ({
@@ -176,6 +175,79 @@ test.group('Antrean PostgreSQL', (group) => {
         await domain.refresh()
         assert.equal(domain.crawlStatus, 'done')
         assert.lengthOf(await jobRows(), 0)
+    })
+
+    test('crawl mencatat hasil cek Nawala beserta waktunya, juga saat situs gagal dibaca', async ({
+        assert,
+    }) => {
+        const domain = await createDomain({
+            url: 'https://tokoku.com',
+            host: 'tokoku.com',
+            crawlStatus: 'pending',
+        })
+        fakeRemoteSites({ 'tokoku.com/*': { status: 500 } })
+        app.container.swap(
+            NawalaChecker,
+            () =>
+                new NawalaChecker(
+                    {
+                        apiUrl: 'https://api.contoh.test/status',
+                        apiKey: 'kunci-uji',
+                        timeoutMs: 1000,
+                    },
+                    async () => ({
+                        status: 200,
+                        body: { success: true, data: [{ domain: 'tokoku.com', onChange: true }] },
+                    })
+                )
+        )
+        await dispatchDomainCrawl(domain.id)
+
+        await new QueueWorker(QUEUE_JOBS).runNextJob()
+
+        await domain.refresh()
+        assert.equal(domain.nawalaStatus, 'blocked')
+        assert.isNotNull(domain.nawalaCheckedAt)
+        assert.equal(domain.crawlStatus, 'failed')
+    })
+
+    test('cek Nawala yang gagal tidak mengubah hasil sebelumnya dan tidak menggagalkan crawl', async ({
+        assert,
+    }) => {
+        const checkedAt = DateTime.now().minus({ days: 3 })
+        const domain = await createDomain({
+            url: 'https://tokoku.com',
+            host: 'tokoku.com',
+            crawlStatus: 'pending',
+            nawalaStatus: 'safe',
+            nawalaCheckedAt: checkedAt,
+        })
+        fakeRemoteSites({
+            'tokoku.com/robots.txt': { status: 404 },
+            'tokoku.com/*': htmlPage('<title>Tokoku</title><body>Halo</body>'),
+        })
+        app.container.swap(
+            NawalaChecker,
+            () =>
+                new NawalaChecker(
+                    {
+                        apiUrl: 'https://api.contoh.test/status',
+                        apiKey: 'kunci-uji',
+                        timeoutMs: 1000,
+                    },
+                    async () => {
+                        throw new Error('koneksi terputus')
+                    }
+                )
+        )
+        await dispatchDomainCrawl(domain.id)
+
+        await new QueueWorker(QUEUE_JOBS).runNextJob()
+
+        await domain.refresh()
+        assert.equal(domain.crawlStatus, 'done')
+        assert.equal(domain.nawalaStatus, 'safe')
+        assert.equal(domain.nawalaCheckedAt?.toMillis(), checkedAt.toMillis())
     })
 
     test('menjadwalkan crawl ulang untuk domain yang datanya lebih dari seminggu', async ({

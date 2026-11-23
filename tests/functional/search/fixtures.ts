@@ -6,7 +6,9 @@ import Tag from '#models/tag'
 
 let sequence = 0
 
-type DomainAttributes = Partial<Pick<Domain, 'url' | 'host' | 'title' | 'description' | 'isPromoted'>>
+type DomainAttributes = Partial<
+    Pick<Domain, 'url' | 'host' | 'title' | 'description' | 'isPromoted' | 'nawalaStatus'>
+>
 
 type PageAttributes = Pick<Page, 'url' | 'title' | 'content'>
 
@@ -20,7 +22,13 @@ export async function createDomain(attributes: DomainAttributes = {}) {
 
     const [owner] = await db
         .table('users')
-        .insert({ name: `Pemilik ${sequence}`, email: `pemilik-${sequence}@contoh.test`, activated_at: now, created_at: now, updated_at: now })
+        .insert({
+            name: `Pemilik ${sequence}`,
+            email: `pemilik-${sequence}@contoh.test`,
+            activated_at: now,
+            created_at: now,
+            updated_at: now,
+        })
         .returning('id')
 
     return Domain.create({
@@ -51,7 +59,12 @@ export async function softDelete(domain: Domain) {
 }
 
 export async function createPage(domain: Domain, attributes: PageAttributes) {
-    return Page.create({ domainId: domain.id, httpStatus: 200, crawledAt: DateTime.now(), ...attributes })
+    return Page.create({
+        domainId: domain.id,
+        httpStatus: 200,
+        crawledAt: DateTime.now(),
+        ...attributes,
+    })
 }
 
 export async function attachTag(domain: Domain, name: string) {

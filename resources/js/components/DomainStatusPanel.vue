@@ -18,6 +18,14 @@ const emit = defineEmits(['updated']);
 const toast = useToast();
 const isRequestingCrawl = ref(false);
 
+const NAWALA_DISPLAY = {
+    safe: { label: 'Aman', classes: 'bg-success-50 text-success-700' },
+    blocked: { label: 'Diblokir', classes: 'bg-danger-50 text-danger-700' },
+    unchecked: { label: 'Belum dicek', classes: 'bg-ink-100 text-ink-700' },
+};
+
+const nawalaDisplay = computed(() => NAWALA_DISPLAY[props.domain.nawala_status ?? 'unchecked']);
+
 const redirectHost = computed(() => (props.domain.redirected_to ? hostOf(props.domain.redirected_to) : ''));
 
 const isCrawlInProgress = computed(() => ['pending', 'crawling'].includes(props.domain.crawl_status));
@@ -47,6 +55,21 @@ async function requestCrawl() {
                 <dd><StatusBadge :status="domain.crawl_status" /></dd>
             </div>
             <div class="flex items-center justify-between gap-4 py-3">
+                <dt class="text-ink-500">Status Nawala</dt>
+                <dd class="flex flex-col items-end gap-1">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap"
+                        :class="nawalaDisplay.classes"
+                    >
+                        <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                        {{ nawalaDisplay.label }}
+                    </span>
+                    <span v-if="domain.nawala_checked_at" class="text-xs text-ink-500">
+                        Dicek {{ dayjs(domain.nawala_checked_at).fromNow() }}
+                    </span>
+                </dd>
+            </div>
+            <div class="flex items-center justify-between gap-4 py-3">
                 <dt class="text-ink-500">Halaman terbaca</dt>
                 <dd class="font-mono font-medium text-ink-900">{{ domain.pages_count }}</dd>
             </div>
@@ -61,6 +84,11 @@ async function requestCrawl() {
                 <dd class="text-ink-900">{{ dayjs(domain.created_at).format('D MMMM YYYY') }}</dd>
             </div>
         </dl>
+
+        <p v-if="domain.nawala_status === 'blocked'" class="mt-2 rounded-2xl bg-danger-50 p-3 text-sm text-danger-700" role="alert">
+            Link ini terdaftar di Nawala (diblokir). Pengunjung di Indonesia mungkin tidak bisa membukanya. Hubungi
+            pengelola domain untuk mengajukan normalisasi.
+        </p>
 
         <div v-if="domain.crawl_status === 'redirected'" class="mt-2 rounded-2xl bg-warning-50 p-3 text-sm text-warning-700">
             <p>

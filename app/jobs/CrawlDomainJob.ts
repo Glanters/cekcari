@@ -6,6 +6,7 @@ import { CRAWL_DOMAIN_JOB } from '#jobs/crawlDomainDispatch'
 import Domain from '#models/domain'
 import DomainCrawler from '#services/DomainCrawler'
 import DomainService from '#services/DomainService'
+import NawalaChecker from '#services/NawalaChecker'
 import type { JobPayload } from '#services/queue'
 import type { QueueJob } from '#services/QueueWorker'
 import SiteMetadataFetcher from '#services/SiteMetadataFetcher'
@@ -35,7 +36,8 @@ export default class CrawlDomainJob implements QueueJob {
     constructor(
         private readonly crawler: DomainCrawler,
         private readonly metadataFetcher: SiteMetadataFetcher,
-        private readonly domainService: DomainService
+        private readonly domainService: DomainService,
+        private readonly nawalaChecker: NawalaChecker
     ) {}
 
     async handle(payload: JobPayload): Promise<void> {
@@ -50,6 +52,9 @@ export default class CrawlDomainJob implements QueueJob {
 
         domain.crawlStatus = 'crawling'
         await domain.save()
+
+        // Sebelum crawl: situs yang diblokir sering tidak bisa dibaca, dan hasilnya tetap harus tercatat.
+        await this.nawalaChecker.checkDomain(domain)
 
         try {
             await this.domainService.refreshMetadata(

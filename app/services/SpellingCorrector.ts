@@ -15,7 +15,10 @@ const QUERY_CANCELED_CODE = '57014'
  * masih terdaftar, serta tag-nya. Koreksi tidak pernah menyarankan kata yang tidak ada di situs mana pun.
  */
 const VOCABULARY_SQL = `
-    SELECT word, nentry FROM ts_stat('SELECT search_vector FROM domains WHERE deleted_at IS NULL')
+    SELECT word, nentry FROM ts_stat(
+        'SELECT search_vector FROM domains
+         WHERE deleted_at IS NULL AND nawala_status IS DISTINCT FROM ''blocked'''
+    )
     UNION ALL
     SELECT word, nentry FROM ts_stat(
         'SELECT to_tsvector(''simple'', tags.name) FROM tags
@@ -23,6 +26,7 @@ const VOCABULARY_SQL = `
              SELECT 1 FROM domain_tag
              JOIN domains ON domains.id = domain_tag.domain_id
              WHERE domain_tag.tag_id = tags.id AND domains.deleted_at IS NULL
+                 AND domains.nawala_status IS DISTINCT FROM ''blocked''
          )'
     )
 `
@@ -50,7 +54,6 @@ export default class SpellingCorrector {
             throw error
         }
     }
-
 
     /**
      * Mengembalikan kata kunci yang sudah dikoreksi, atau null bila tidak ada yang perlu dikoreksi.

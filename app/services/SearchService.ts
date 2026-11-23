@@ -241,7 +241,7 @@ export default class SearchService {
 
     private baseQuery(): DomainQuery {
         return Domain.query()
-            .withScopes((scopes) => scopes.active())
+            .withScopes((scopes) => scopes.searchable())
             .select('domains.*')
     }
 
@@ -346,7 +346,7 @@ export default class SearchService {
         // Setiap situs dengan judul/deskripsi yang sama pasti ikut terambil oleh filter ini,
         // jadi urutan di dalam kelompoknya (row_number) lengkap.
         const sameTextDomains = Domain.query()
-            .withScopes((scopes) => scopes.active())
+            .withScopes((scopes) => scopes.searchable())
             .where((query) => {
                 query.whereRaw(`lower(btrim(domains.title)) IN (${placeholders(titles)})`, titles)
 

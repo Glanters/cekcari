@@ -48,6 +48,11 @@ export default await Env.create(new URL('../', import.meta.url), {
     ACCOUNTCENTER_DUMMY_IN_PRODUCTION: Env.schema.boolean.optional(),
     ACCOUNTCENTER_SUPERADMIN_EMAILS: Env.schema.string.optional(),
 
+    // Pengecekan Nawala lewat API tg-bot. Bila URL atau key kosong, pengecekan dilewati.
+    NAWALA_API_URL: Env.schema.string.optional(),
+    NAWALA_API_KEY: Env.schema.secret.optional(),
+    NAWALA_TIMEOUT_MS: Env.schema.number.optional(),
+
     // Proxy di depan aplikasi (dipisah koma, boleh CIDR). Jangan "*": IP bisa dipalsukan.
     TRUSTED_PROXIES: Env.schema.string.optional(),
 })
