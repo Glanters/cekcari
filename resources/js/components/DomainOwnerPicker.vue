@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue';
-import { ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxRoot, ComboboxViewport } from 'reka-ui';
+import { ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, ComboboxViewport } from 'reka-ui';
 import { ChevronDown, UserRound, X } from 'lucide-vue-next';
 import http from '@/lib/http';
 import { getErrorMessage } from '@/lib/apiErrors';
@@ -77,24 +77,27 @@ function resetToSelf() {
                 <ChevronDown v-else class="size-4 shrink-0 text-ink-400" aria-hidden="true" />
             </ComboboxAnchor>
 
-            <ComboboxContent
-                position="popper"
-                :side-offset="6"
-                class="z-30 w-80 max-w-full overflow-hidden rounded-2xl border border-white/10 bg-ink-900/95 p-1.5 shadow-glass backdrop-blur-xl"
-            >
-                <ComboboxViewport class="max-h-72">
-                    <ComboboxEmpty class="px-3 py-2.5 text-ink-400">Tidak ada member aktif yang cocok.</ComboboxEmpty>
-                    <ComboboxItem
-                        v-for="candidate in owners"
-                        :key="candidate.id"
-                        :value="candidate"
-                        class="flex cursor-pointer flex-col rounded-xl px-3 py-2 outline-none data-[highlighted]:bg-white/10"
-                    >
-                        <span class="truncate text-ink-50">{{ candidate.name }}</span>
-                        <span class="truncate font-mono text-xs text-ink-400">{{ candidate.email }}</span>
-                    </ComboboxItem>
-                </ComboboxViewport>
-            </ComboboxContent>
+            <!-- Dirender di luar bagian atas halaman yang overflow-hidden, supaya daftar tidak terpotong atau tertimpa. -->
+            <ComboboxPortal>
+                <ComboboxContent
+                    position="popper"
+                    :side-offset="6"
+                    class="z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-white/15 bg-ink-900 p-1.5 shadow-glass"
+                >
+                    <ComboboxViewport class="max-h-72">
+                        <ComboboxEmpty class="px-3 py-2.5 text-ink-400">Tidak ada member aktif yang cocok.</ComboboxEmpty>
+                        <ComboboxItem
+                            v-for="candidate in owners"
+                            :key="candidate.id"
+                            :value="candidate"
+                            class="flex cursor-pointer flex-col rounded-xl px-3 py-2 outline-none data-[highlighted]:bg-white/10"
+                        >
+                            <span class="truncate text-ink-50">{{ candidate.name }}</span>
+                            <span class="truncate font-mono text-xs text-ink-400">{{ candidate.email }}</span>
+                        </ComboboxItem>
+                    </ComboboxViewport>
+                </ComboboxContent>
+            </ComboboxPortal>
         </ComboboxRoot>
     </div>
 </template>

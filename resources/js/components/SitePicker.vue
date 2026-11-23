@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxRoot, ComboboxViewport } from 'reka-ui';
+import { ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, ComboboxViewport } from 'reka-ui';
 import { ChevronDown, FolderOpen, X } from 'lucide-vue-next';
 import http from '@/lib/http';
 import { getErrorMessage } from '@/lib/apiErrors';
@@ -65,7 +65,7 @@ const TONE_CLASSES = {
         icon: 'text-brand-300',
         placeholder: 'placeholder:text-ink-300',
         clear: 'text-ink-400 hover:bg-white/10 hover:text-ink-50',
-        content: 'border-white/10 bg-ink-900/95 shadow-glass backdrop-blur-xl',
+        content: 'border-white/15 bg-ink-900 shadow-glass',
         item: 'text-ink-50 data-[highlighted]:bg-white/10',
         muted: 'text-ink-400',
     },
@@ -117,25 +117,28 @@ const TONE_CLASSES = {
             <ChevronDown v-else class="size-4 shrink-0" :class="TONE_CLASSES[tone].muted" aria-hidden="true" />
         </ComboboxAnchor>
 
-        <ComboboxContent
-            position="popper"
-            :side-offset="6"
-            class="z-30 w-80 max-w-full overflow-hidden rounded-2xl border p-1.5"
-            :class="TONE_CLASSES[tone].content"
-        >
-            <ComboboxViewport class="max-h-72">
-                <ComboboxEmpty class="px-3 py-2.5 text-sm" :class="TONE_CLASSES[tone].muted">Tidak ada situs yang cocok.</ComboboxEmpty>
-                <ComboboxItem
-                    v-for="candidate in sites"
-                    :key="candidate.id"
-                    :value="candidate"
-                    class="flex cursor-pointer items-baseline justify-between gap-3 rounded-xl px-3 py-2 text-sm outline-none"
-                    :class="TONE_CLASSES[tone].item"
-                >
-                    <span class="truncate">{{ candidate.name }}</span>
-                    <span class="shrink-0 font-mono text-xs" :class="TONE_CLASSES[tone].muted">{{ candidate.domains_count }} link</span>
-                </ComboboxItem>
-            </ComboboxViewport>
-        </ComboboxContent>
+        <!-- Dirender di luar bagian atas halaman yang overflow-hidden, supaya daftar tidak terpotong atau tertimpa. -->
+        <ComboboxPortal>
+            <ComboboxContent
+                position="popper"
+                :side-offset="6"
+                class="z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border p-1.5"
+                :class="TONE_CLASSES[tone].content"
+            >
+                <ComboboxViewport class="max-h-72">
+                    <ComboboxEmpty class="px-3 py-2.5 text-sm" :class="TONE_CLASSES[tone].muted">Tidak ada situs yang cocok.</ComboboxEmpty>
+                    <ComboboxItem
+                        v-for="candidate in sites"
+                        :key="candidate.id"
+                        :value="candidate"
+                        class="flex cursor-pointer items-baseline justify-between gap-3 rounded-xl px-3 py-2 text-sm outline-none"
+                        :class="TONE_CLASSES[tone].item"
+                    >
+                        <span class="truncate">{{ candidate.name }}</span>
+                        <span class="shrink-0 font-mono text-xs" :class="TONE_CLASSES[tone].muted">{{ candidate.domains_count }} link</span>
+                    </ComboboxItem>
+                </ComboboxViewport>
+            </ComboboxContent>
+        </ComboboxPortal>
     </ComboboxRoot>
 </template>
