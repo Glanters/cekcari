@@ -7,6 +7,7 @@ import { dispatchDomainCrawl } from '#jobs/crawlDomainDispatch'
 import { QUEUE_JOBS } from '#jobs/registry'
 import DomainService from '#services/DomainService'
 import NawalaChecker from '#services/NawalaChecker'
+import NawalaRefresher from '#services/NawalaRefresher'
 import { dispatch, type JobPayload } from '#services/queue'
 import QueueWorker, { STALE_RESERVATION_SECONDS, type QueueJob } from '#services/QueueWorker'
 import { createDomain, queuedCrawlDomainIds } from '#tests/functional/domains/domainHelpers'
@@ -209,6 +210,77 @@ test.group('Antrean PostgreSQL', (group) => {
         assert.equal(domain.nawalaStatus, 'blocked')
         assert.isNotNull(domain.nawalaCheckedAt)
         assert.equal(domain.crawlStatus, 'failed')
+    })
+
+    test('pengecekan berkala memperbarui status Nawala semua domain aktif, termasuk yang sudah normal', async ({
+        assert,
+    }) => {
+        const blocked = await createDomain({ host: 'diblokir.com', nawalaStatus: 'safe' })
+        const released = await createDomain({ host: 'normal.com', nawalaStatus: 'blocked' })
+        const unchecked = await createDomain({ host: 'baru.com' })
+        const removed = await createDomain({
+            host: 'dihapus.com',
+            deletedAt: DateTime.now(),
+            nawalaStatus: 'safe',
+        })
+        const requestedHosts: string[][] = []
+        app.container.swap(
+            NawalaChecker,
+            () =>
+                new NawalaChecker(
+                    {
+                        apiUrl: 'https://api.contoh.test/status',
+                        apiKey: 'kunci-uji',
+                        timeoutMs: 1000,
+                    },
+                    async (request) => {
+                        requestedHosts.push(request.hosts)
+
+                        return {
+                            status: 200,
+                            body: {
+                                success: true,
+                                data: request.hosts.map((host) => ({
+                                    domain: host,
+                                    onChange: host === 'diblokir.com',
+                                })),
+                            },
+                        }
+                    }
+                )
+        )
+        const refresher = await app.container.make(NawalaRefresher)
+
+        assert.equal(await refresher.refreshAll(), 3)
+
+        await Promise.all([
+            blocked.refresh(),
+            released.refresh(),
+            unchecked.refresh(),
+            removed.refresh(),
+        ])
+        assert.equal(blocked.nawalaStatus, 'blocked')
+        assert.equal(released.nawalaStatus, 'safe')
+        assert.equal(unchecked.nawalaStatus, 'safe')
+        assert.isNotNull(unchecked.nawalaCheckedAt)
+        assert.equal(removed.nawalaStatus, 'safe')
+        assert.isNull(removed.nawalaCheckedAt)
+        assert.lengthOf(requestedHosts, 1)
+        assert.notInclude(requestedHosts[0], 'dihapus.com')
+    })
+
+    test('pengecekan berkala dilewati bila Nawala belum dikonfigurasi', async ({ assert }) => {
+        const domain = await createDomain({ host: 'tokoku.com' })
+        app.container.swap(
+            NawalaChecker,
+            () => new NawalaChecker({ apiUrl: '', apiKey: '', timeoutMs: 1000 })
+        )
+        const refresher = await app.container.make(NawalaRefresher)
+
+        assert.equal(await refresher.refreshAll(), 0)
+
+        await domain.refresh()
+        assert.isNull(domain.nawalaStatus)
     })
 
     test('cek Nawala yang gagal tidak mengubah hasil sebelumnya dan tidak menggagalkan crawl', async ({

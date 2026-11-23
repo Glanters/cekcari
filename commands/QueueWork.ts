@@ -8,6 +8,8 @@ const IDLE_SLEEP_MS = 3000
 const ERROR_SLEEP_MS = 10_000
 // Seberapa sering domain yang datanya sudah lebih dari seminggu dicari untuk di-crawl ulang.
 const RECRAWL_CHECK_INTERVAL_MS = 60 * 60 * 1000
+// Jarak antar pengecekan Nawala semua domain, dihitung dari awal pengecekan sebelumnya.
+const NAWALA_CHECK_INTERVAL_MS = 5 * 60 * 1000
 
 export default class QueueWork extends BaseCommand {
     static commandName = 'queue:work'
@@ -25,7 +27,10 @@ export default class QueueWork extends BaseCommand {
         const { default: DomainService } = await import('#services/DomainService')
 
         const worker = new QueueWorker(QUEUE_JOBS)
+        const { default: NawalaRefresher } = await import('#services/NawalaRefresher')
+
         const domainService = await this.app.container.make(DomainService)
+        const nawalaRefresher = await this.app.container.make(NawalaRefresher)
         let isStopping = false
         let lastRecrawlCheckAt = 0
 
@@ -60,12 +65,47 @@ export default class QueueWork extends BaseCommand {
             }
         }
 
+        const stopSignal = new AbortController()
+
+        // Berjalan terpisah dari antrean: cek ke API bisa lama dan tidak boleh menahan crawl.
+        const refreshNawalaLoop = async () => {
+            while (!isStopping) {
+                const startedAt = Date.now()
+
+                try {
+                    const updatedCount = await nawalaRefresher.refreshAll()
+
+                    if (updatedCount > 0) {
+                        this.logger.info(`${updatedCount} domain dicek ulang di Nawala.`)
+                    }
+                } catch (error) {
+                    this.logger.error(
+                        `Cek Nawala gagal: ${error instanceof Error ? error.message : String(error)}`
+                    )
+                }
+
+                try {
+                    await sleep(
+                        Math.max(0, NAWALA_CHECK_INTERVAL_MS - (Date.now() - startedAt)),
+                        undefined,
+                        { signal: stopSignal.signal }
+                    )
+                } catch (error) {
+                    if ((error as { name?: string }).name !== 'AbortError') {
+                        throw error
+                    }
+                }
+            }
+        }
+
         const running = loop()
+        const nawalaRunning = refreshNawalaLoop()
 
         // Pekerjaan yang sedang berjalan diselesaikan dulu sebelum koneksi basis data ditutup.
         this.app.terminating(async () => {
             isStopping = true
-            await running
+            stopSignal.abort()
+            await Promise.all([running, nawalaRunning])
         })
         this.app.listenIf(!this.app.managedByPm2, 'SIGINT', () => this.app.terminate())
         this.logger.info('Worker antrean berjalan. Tekan Ctrl+C untuk berhenti.')

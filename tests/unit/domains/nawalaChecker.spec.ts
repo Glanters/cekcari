@@ -44,10 +44,48 @@ test.group('NawalaChecker', () => {
 
         assert.deepEqual(sent, {
             url: SETTINGS.apiUrl,
-            host: 'tokoku.com',
+            hosts: ['tokoku.com'],
             apiKey: SETTINGS.apiKey,
             timeoutMs: SETTINGS.timeoutMs,
         })
+    })
+
+    test('mengecek banyak host dalam satu permintaan dan melewati host yang tidak valid', async ({
+        assert,
+    }) => {
+        const requests: NawalaRequest[] = []
+        const checker = new NawalaChecker(SETTINGS, async (request) => {
+            requests.push(request)
+
+            return {
+                status: 200,
+                body: {
+                    success: true,
+                    data: [
+                        { domain: 'tokoku.com', onChange: true },
+                        { domain: 'warungku.id', onChange: false },
+                    ],
+                },
+            }
+        })
+
+        const statuses = await checker.checkMany([
+            'Tokoku.com',
+            'warungku.id',
+            'tokoku.com',
+            '192.168.1.1',
+            'bukan domain',
+        ])
+
+        assert.lengthOf(requests, 1)
+        assert.deepEqual(requests[0].hosts, ['tokoku.com', 'warungku.id'])
+        assert.deepEqual(
+            [...statuses.entries()],
+            [
+                ['tokoku.com', 'blocked'],
+                ['warungku.id', 'safe'],
+            ]
+        )
     })
 
     test('jawaban yang gagal atau tidak dikenali tidak pernah dianggap aman', async ({

@@ -39,7 +39,7 @@ export const crawler = {
 export const nawala = {
     apiUrl: env.get('NAWALA_API_URL') ?? '',
     apiKey: env.get('NAWALA_API_KEY'),
-    timeoutMs: env.get('NAWALA_TIMEOUT_MS') ?? 10000,
+    timeoutMs: env.get('NAWALA_TIMEOUT_MS') ?? 30000,
 }
 
 export const accountCenter = {

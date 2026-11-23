@@ -13,7 +13,7 @@ export type NawalaSettings = {
 
 export type NawalaRequest = {
     url: string
-    host: string
+    hosts: string[]
     apiKey: string
     timeoutMs: number
 }
@@ -23,10 +23,14 @@ export type NawalaResponse = { status: number; body: unknown }
 // Dipisah supaya test bisa mengganti jaringan tanpa menyentuh logika membaca jawaban.
 export type NawalaTransport = (request: NawalaRequest) => Promise<NawalaResponse>
 
-export const axiosNawalaTransport: NawalaTransport = async ({ url, host, apiKey, timeoutMs }) => {
+// Sama dengan aturan di API tg-bot: satu host tidak valid membuat seluruh permintaan ditolak (422).
+const API_HOSTNAME_PATTERN =
+    /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/
+
+export const axiosNawalaTransport: NawalaTransport = async ({ url, hosts, apiKey, timeoutMs }) => {
     const response = await axios.post<unknown>(
         url,
-        { domains: [host] },
+        { domains: hosts },
         {
             headers: { 'Accept': 'application/json', 'X-API-Key': apiKey },
             timeout: timeoutMs,
@@ -54,7 +58,7 @@ function settingsFromConfig(): NawalaSettings {
 /**
  * Klien cek Nawala lewat API tg-bot (POST /api/v1/status): "onChange: true" berarti domain
  * terdaftar di Nawala (blokir). Jawaban yang tidak dikenali tidak pernah dianggap aman, supaya
- * kegagalan layanan tidak tampil sebagai situs bersih; hasilnya dikembalikan null.
+ * kegagalan layanan tidak tampil sebagai situs bersih; host yang tidak terjawab tidak ada di hasil.
  */
 export default class NawalaChecker {
     constructor(
@@ -69,8 +73,27 @@ export default class NawalaChecker {
     }
 
     async check(host: string): Promise<NawalaStatus | null> {
-        if (!this.isConfigured()) {
-            return null
+        const statuses = await this.checkMany([host])
+
+        return statuses.get(host.toLowerCase()) ?? null
+    }
+
+    /**
+     * Mengecek banyak host dalam satu permintaan. Kunci hasil berupa host huruf kecil;
+     * host yang tidak valid untuk API dilewati (tetap belum dicek) agar tidak menggagalkan yang lain.
+     */
+    async checkMany(hosts: string[]): Promise<Map<string, NawalaStatus>> {
+        const statuses = new Map<string, NawalaStatus>()
+        const requestedHosts = [
+            ...new Set(
+                hosts
+                    .map((host) => host.toLowerCase())
+                    .filter((host) => API_HOSTNAME_PATTERN.test(host))
+            ),
+        ]
+
+        if (!this.isConfigured() || requestedHosts.length === 0) {
+            return statuses
         }
 
         let response: NawalaResponse
@@ -78,20 +101,45 @@ export default class NawalaChecker {
         try {
             response = await this.transport({
                 url: this.settings.apiUrl,
-                host,
+                hosts: requestedHosts,
                 apiKey: this.settings.apiKey,
                 timeoutMs: this.settings.timeoutMs,
             })
         } catch (error) {
             logger.warn(
-                { host, reason: error instanceof Error ? error.message : String(error) },
+                { reason: error instanceof Error ? error.message : String(error) },
                 'Cek Nawala tidak dapat menghubungi layanan.'
             )
 
-            return null
+            return statuses
         }
 
-        return this.readStatus(response, host)
+        const payload = response.body
+        const isSuccessful =
+            response.status >= 200 &&
+            response.status < 300 &&
+            isRecord(payload) &&
+            payload.success === true &&
+            Array.isArray(payload.data)
+
+        if (!isSuccessful) {
+            // Hanya status HTTP yang dicatat, bukan isi jawaban.
+            logger.warn({ status: response.status }, 'Jawaban cek Nawala tidak dikenali.')
+
+            return statuses
+        }
+
+        for (const entry of payload.data as unknown[]) {
+            if (
+                isRecord(entry) &&
+                typeof entry.domain === 'string' &&
+                typeof entry.onChange === 'boolean'
+            ) {
+                statuses.set(entry.domain.toLowerCase(), entry.onChange ? 'blocked' : 'safe')
+            }
+        }
+
+        return statuses
     }
 
     /**
@@ -107,27 +155,5 @@ export default class NawalaChecker {
 
         domain.merge({ nawalaStatus: status, nawalaCheckedAt: DateTime.now() })
         await domain.save()
-    }
-
-    private readStatus(response: NawalaResponse, host: string): NawalaStatus | null {
-        const payload = response.body
-        const items = isRecord(payload) && Array.isArray(payload.data) ? payload.data : []
-        const isSuccessful =
-            response.status >= 200 &&
-            response.status < 300 &&
-            isRecord(payload) &&
-            payload.success === true
-        const item = items.find(
-            (entry) => isRecord(entry) && String(entry.domain).toLowerCase() === host.toLowerCase()
-        )
-
-        if (!isSuccessful || !isRecord(item) || typeof item.onChange !== 'boolean') {
-            // Hanya status HTTP yang dicatat, bukan isi jawaban.
-            logger.warn({ host, status: response.status }, 'Jawaban cek Nawala tidak dikenali.')
-
-            return null
-        }
-
-        return item.onChange ? 'blocked' : 'safe'
     }
 }
