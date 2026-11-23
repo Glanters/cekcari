@@ -1,4 +1,6 @@
 const BLOCKED_STATUSES = [401, 403, 429, 503]
+// Jawaban tantangan bot Cloudflare ("Just a moment..." / mode Under Attack).
+const BOT_CHALLENGE_STATUSES = [403, 503]
 
 export default class FetchedPage {
     constructor(
@@ -24,6 +26,10 @@ export default class FetchedPage {
      */
     isBlocked(): boolean {
         return BLOCKED_STATUSES.includes(this.status)
+    }
+
+    isBotChallenge(): boolean {
+        return BOT_CHALLENGE_STATUSES.includes(this.status)
     }
 
     // Halaman dibaca sebagai UTF-8, sama seperti perlakuan crawler versi sebelumnya.

@@ -188,6 +188,62 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
         assert.lengthOf(await queuedCrawlDomainIds(), 1)
     })
 
+    test('menerima link di situs yang menolak pembaca otomatis (tantangan Cloudflare)', async ({
+        client,
+        assert,
+    }) => {
+        fakeRemoteSites({
+            'https://desty.page/mancingduit': { status: 403, body: 'Just a moment...' },
+            'https://heylink.me/mancingduit333': { status: 503, body: 'Just a moment...' },
+            'https://desty.page/favicon.ico': { status: 404 },
+            'https://heylink.me/favicon.ico': { status: 404 },
+        })
+        const admin = await createSuperadmin()
+
+        const desty = await panel(client)
+            .post('/api/v1/domains')
+            .json({ url: 'https://desty.page/mancingduit' })
+            .withCsrfToken()
+            .loginAs(admin)
+        const heylink = await panel(client)
+            .post('/api/v1/domains')
+            .json({ url: 'https://heylink.me/mancingduit333' })
+            .withCsrfToken()
+            .loginAs(admin)
+
+        desty.assertStatus(201)
+        desty.assertBodyContains({
+            data: {
+                host: 'desty.page',
+                title: 'mancingduit',
+                description: 'Halaman di desty.page.',
+                crawl_status: 'pending',
+            },
+        })
+        heylink.assertStatus(201)
+        heylink.assertBodyContains({ data: { host: 'heylink.me', title: 'mancingduit333' } })
+        assert.lengthOf(await queuedCrawlDomainIds(), 2)
+    })
+
+    test('tetap menolak situs yang menjawab 401 atau 429 karena bukan tantangan bot', async ({
+        client,
+        assert,
+    }) => {
+        fakeRemoteSites({
+            'https://tertutup.test/': { status: 401, body: 'Login' },
+            'http://tertutup.test/': { status: 401, body: 'Login' },
+        })
+
+        const response = await panel(client)
+            .post('/api/v1/domains')
+            .json({ url: 'https://tertutup.test' })
+            .withCsrfToken()
+            .loginAs(await createSuperadmin())
+
+        response.assertStatus(422)
+        assert.lengthOf(await Domain.all(), 0)
+    })
+
     test('tetap menolak link pengalih yang tujuannya tidak ada', async ({ client, assert }) => {
         fakeRemoteSites({
             'https://dkwl.b-cdn.net/lama-kl1': { status: 302, location: 'https://hilang.test/' },

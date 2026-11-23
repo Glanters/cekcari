@@ -6,7 +6,14 @@ import Page from '#models/page'
 import Site from '#models/Site'
 import Tag from '#models/tag'
 
-export const CRAWL_STATUSES = ['pending', 'crawling', 'done', 'failed', 'redirected'] as const
+export const CRAWL_STATUSES = [
+    'pending',
+    'crawling',
+    'done',
+    'failed',
+    'redirected',
+    'bot_blocked',
+] as const
 export type CrawlStatus = (typeof CRAWL_STATUSES)[number]
 
 export const NAWALA_STATUSES = ['safe', 'blocked'] as const

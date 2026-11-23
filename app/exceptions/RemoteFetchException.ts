@@ -9,6 +9,17 @@ export class RemoteFetchException extends Error {
 }
 
 /**
+ * Situs ada dan menjawab, tetapi menolak pembaca otomatis (mis. tantangan bot Cloudflare). Isinya
+ * tidak bisa dibaca, jadi pemilik mengisi data link sendiri; crawler tidak berusaha menembusnya.
+ */
+export class SiteBotBlockedException extends RemoteFetchException {
+    constructor(readonly status: number) {
+        super(`Situs ini menolak pembaca otomatis (kode ${status}).`)
+        this.name = 'SiteBotBlockedException'
+    }
+}
+
+/**
  * Halaman yang didaftarkan ternyata mengalihkan ke domain lain, sehingga tidak ada halaman
  * di situs yang didaftarkan yang bisa dibaca.
  */

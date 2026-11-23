@@ -1,7 +1,11 @@
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import { DateTime } from 'luxon'
-import { RemoteFetchException, SiteRedirectedException } from '#exceptions/RemoteFetchException'
+import {
+    RemoteFetchException,
+    SiteBotBlockedException,
+    SiteRedirectedException,
+} from '#exceptions/RemoteFetchException'
 import { CRAWL_DOMAIN_JOB } from '#jobs/crawlDomainDispatch'
 import Domain from '#models/domain'
 import DomainCrawler from '#services/DomainCrawler'
@@ -71,6 +75,22 @@ export default class CrawlDomainJob implements QueueJob {
                 domain.merge({
                     crawlStatus: 'redirected',
                     redirectedTo: error.targetUrl.slice(0, MAX_REDIRECTED_TO_LENGTH),
+                    lastCrawledAt: DateTime.now(),
+                })
+                await domain.save()
+
+                return
+            }
+
+            // Situs menolak bot: data link dibiarkan (judul/deskripsi bisa diisi pemilik), tidak dianggap gagal.
+            if (error instanceof SiteBotBlockedException) {
+                logger.info(
+                    { domainId: domain.id, status: error.status },
+                    'Situs domain menolak pembaca otomatis'
+                )
+                domain.merge({
+                    crawlStatus: 'bot_blocked',
+                    redirectedTo: null,
                     lastCrawledAt: DateTime.now(),
                 })
                 await domain.save()

@@ -1,5 +1,9 @@
 import { inject } from '@adonisjs/core'
-import { RemoteFetchException, SiteRedirectedException } from '#exceptions/RemoteFetchException'
+import {
+    RemoteFetchException,
+    SiteBotBlockedException,
+    SiteRedirectedException,
+} from '#exceptions/RemoteFetchException'
 import HtmlExtractor, { type ExtractedHtml, type SiteIcons } from '#services/HtmlExtractor'
 import RemotePageFetcher from '#services/RemotePageFetcher'
 import { countChars, sliceChars } from '#support/characters'
@@ -43,6 +47,11 @@ export default class SiteMetadataFetcher {
             throw new SiteRedirectedException(page.url)
         }
 
+        // Situs yang sama menolak bot: link tetap sah, tetapi isinya tidak bisa dibaca crawler.
+        if (page.isBotChallenge()) {
+            throw new SiteBotBlockedException(page.status)
+        }
+
         if (!page.isSuccessful()) {
             throw new RemoteFetchException(
                 `Situs tidak dapat dibuka (kode ${page.status}). Pastikan link benar dan situs sedang aktif.`
@@ -71,20 +80,38 @@ export default class SiteMetadataFetcher {
      */
     forRedirectLink(linkUrl: string, targetUrl: string): SiteMetadata {
         const targetHost = URL.parse(targetUrl)?.hostname.toLowerCase() ?? hostOf(linkUrl)
+
+        return {
+            title: this.titleFromPath(linkUrl, targetHost),
+            description: `Link menuju ${targetHost}.`,
+            tags: [],
+            icons: { faviconUrl: null, touchIconUrl: null },
+        }
+    }
+
+    /**
+     * Data pengganti untuk link di situs yang menolak pembaca otomatis (mis. heylink.me/nama):
+     * judul dari path link, deskripsi sederhana. Pemilik bisa menggantinya sendiri di panel.
+     */
+    forBotBlockedLink(linkUrl: string): SiteMetadata {
+        const host = hostOf(linkUrl)
+
+        return {
+            title: this.titleFromPath(linkUrl, host),
+            description: `Halaman di ${host}.`,
+            tags: [],
+            icons: { faviconUrl: null, touchIconUrl: null },
+        }
+    }
+
+    // Path link menjadi judul (mis. "/d/indrabet-kl2/register" menjadi "indrabet-kl2 / register").
+    private titleFromPath(linkUrl: string, fallback: string): string {
         const pathWords = new URL(linkUrl).pathname
             .split('/')
             .map((segment) => this.decodedSegment(segment).replaceAll('_', ' ').trim())
             .filter((segment) => countChars(segment) > 1)
 
-        return {
-            title: sliceChars(
-                pathWords.length > 0 ? pathWords.join(' / ') : targetHost,
-                MAX_TITLE_LENGTH
-            ),
-            description: `Link menuju ${targetHost}.`,
-            tags: [],
-            icons: { faviconUrl: null, touchIconUrl: null },
-        }
+        return sliceChars(pathWords.length > 0 ? pathWords.join(' / ') : fallback, MAX_TITLE_LENGTH)
     }
 
     // Path yang encodingnya rusak dipakai apa adanya daripada menggagalkan pendaftaran link.

@@ -5,7 +5,7 @@ const props = defineProps({
     status: {
         type: String,
         required: true,
-        validator: (value) => ['pending', 'crawling', 'done', 'failed', 'redirected'].includes(value),
+        validator: (value) => ['pending', 'crawling', 'done', 'failed', 'redirected', 'bot_blocked'].includes(value),
     },
     // Domain terdaftar di Nawala: lencana ini menggantikan status crawl karena itu yang paling penting bagi pemilik.
     isBlocked: { type: Boolean, default: false },
@@ -17,6 +17,7 @@ const STATUS_DISPLAY = {
     done: { label: 'Selesai', classes: 'bg-success-50 text-success-700' },
     failed: { label: 'Gagal dibaca', classes: 'bg-danger-50 text-danger-700' },
     redirected: { label: 'Dialihkan', classes: 'bg-warning-50 text-warning-700' },
+    bot_blocked: { label: 'Menolak bot', classes: 'bg-warning-50 text-warning-700' },
 };
 
 const NAWALA_DISPLAY = { label: 'Nawala', classes: 'bg-danger-50 text-danger-700' };

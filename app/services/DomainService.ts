@@ -3,7 +3,11 @@ import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { errors as vineErrors } from '@vinejs/vine'
 import { DateTime } from 'luxon'
-import { RemoteFetchException, SiteRedirectedException } from '#exceptions/RemoteFetchException'
+import {
+    RemoteFetchException,
+    SiteBotBlockedException,
+    SiteRedirectedException,
+} from '#exceptions/RemoteFetchException'
 import { dispatchDomainCrawl } from '#jobs/crawlDomainDispatch'
 import Domain from '#models/domain'
 import Tag from '#models/tag'
@@ -18,7 +22,7 @@ const UNIQUE_VIOLATION = '23505'
 
 type ReachableSite = { siteUrl: string; metadata: SiteMetadata }
 
-export type DomainDetails = { description: string; tags: string[] }
+export type DomainDetails = { title?: string; description: string; tags: string[] }
 
 // Setara Str::slug untuk nama tag: huruf beraksen menjadi huruf dasar, selain huruf/angka menjadi "-".
 function slugOf(name: string): string {
@@ -155,6 +159,15 @@ export default class DomainService {
      * ditandai, supaya tag tetap otomatis bila pemilik hanya mengubah deskripsi, dan sebaliknya.
      */
     async updateDetails(domain: Domain, editor: User, details: DomainDetails): Promise<void> {
+        if (details.title !== undefined && domain.crawlStatus !== 'bot_blocked') {
+            throw new vineErrors.E_VALIDATION_ERROR([
+                {
+                    field: 'title',
+                    message: 'Judul hanya bisa diubah untuk link yang menolak pembaca otomatis.',
+                },
+            ])
+        }
+
         const currentTags = domain.tags.map((tag) => tag.name)
         const isDescriptionChanged = details.description !== domain.description
         const isTagsChanged =
@@ -165,6 +178,10 @@ export default class DomainService {
         await db.transaction(async (trx) => {
             domain.useTransaction(trx)
             domain.merge({ updatedBy: editor.id })
+
+            if (details.title !== undefined) {
+                domain.title = details.title
+            }
 
             if (isDescriptionChanged) {
                 domain.merge({ description: details.description, descriptionEditedAt: now })
@@ -305,12 +322,11 @@ export default class DomainService {
         try {
             return { siteUrl, metadata: await this.metadataFetcher.fetch(siteUrl, host) }
         } catch (httpsFailure) {
-            // Link sudah terbukti hidup karena mengalihkan; mencoba http tidak akan mengubah tujuannya.
-            if (httpsFailure instanceof SiteRedirectedException) {
-                return {
-                    siteUrl,
-                    metadata: this.metadataFetcher.forRedirectLink(siteUrl, httpsFailure.targetUrl),
-                }
+            // Link sudah terbukti hidup karena mengalihkan atau menjawab (menolak bot); mencoba http tidak mengubahnya.
+            const fallbackMetadata = this.unreadableLinkMetadata(httpsFailure, siteUrl)
+
+            if (fallbackMetadata !== null) {
+                return { siteUrl, metadata: fallbackMetadata }
             }
 
             if (
@@ -328,14 +344,10 @@ export default class DomainService {
                     metadata: await this.metadataFetcher.fetch(httpUrl, host),
                 }
             } catch (httpFailure) {
-                if (httpFailure instanceof SiteRedirectedException) {
-                    return {
-                        siteUrl: httpUrl,
-                        metadata: this.metadataFetcher.forRedirectLink(
-                            httpUrl,
-                            httpFailure.targetUrl
-                        ),
-                    }
+                const httpFallbackMetadata = this.unreadableLinkMetadata(httpFailure, httpUrl)
+
+                if (httpFallbackMetadata !== null) {
+                    return { siteUrl: httpUrl, metadata: httpFallbackMetadata }
                 }
 
                 if (!(httpFailure instanceof RemoteFetchException)) {
@@ -346,6 +358,19 @@ export default class DomainService {
                 throw httpsFailure
             }
         }
+    }
+
+    // Link yang hidup tetapi isinya tidak bisa dibaca (dialihkan atau menolak bot) tetap sah didaftarkan.
+    private unreadableLinkMetadata(failure: unknown, linkUrl: string): SiteMetadata | null {
+        if (failure instanceof SiteRedirectedException) {
+            return this.metadataFetcher.forRedirectLink(linkUrl, failure.targetUrl)
+        }
+
+        if (failure instanceof SiteBotBlockedException) {
+            return this.metadataFetcher.forBotBlockedLink(linkUrl)
+        }
+
+        return null
     }
 
     private async syncTags(

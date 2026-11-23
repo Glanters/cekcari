@@ -10,6 +10,7 @@ import { getErrorMessage, getFieldErrors } from '@/lib/apiErrors';
 import { useToast } from '@/composables/useToast';
 
 // Sama dengan batas di server (SiteMetadataFetcher.ts).
+const MAX_TITLE_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 1000;
 const MAX_TAGS = 10;
 
@@ -20,15 +21,20 @@ const props = defineProps({
 const emit = defineEmits(['updated']);
 
 const toast = useToast();
+const title = ref('');
 const description = ref('');
 const tags = ref([]);
+
+// Judul biasanya diambil dari situs; hanya link yang menolak pembaca otomatis yang judulnya diisi pemilik.
+const isTitleEditable = computed(() => props.domain.crawl_status === 'bot_blocked');
 const errors = ref({});
 const isSaving = ref(false);
 
 // Formulir diisi ulang dari data server setiap kali deskripsi/tag di server berubah (mis. selesai crawl).
 watch(
-    () => [props.domain.id, props.domain.description, props.domain.tags.join('\n')],
+    () => [props.domain.id, props.domain.title, props.domain.description, props.domain.tags.join('\n')],
     () => {
+        title.value = props.domain.title ?? '';
         description.value = props.domain.description ?? '';
         tags.value = [...props.domain.tags];
         errors.value = {};
@@ -38,6 +44,7 @@ watch(
 
 const isChanged = computed(
     () =>
+        (isTitleEditable.value && title.value.trim() !== (props.domain.title ?? '')) ||
         description.value.trim() !== (props.domain.description ?? '') ||
         tags.value.join('\n') !== props.domain.tags.join('\n'),
 );
@@ -57,6 +64,7 @@ async function save() {
 
     try {
         const response = await http.put(`/domains/${props.domain.id}/details`, {
+            title: isTitleEditable.value ? title.value.trim() : undefined,
             description: description.value.trim(),
             tags: tags.value,
         });
@@ -95,6 +103,16 @@ async function save() {
         </div>
 
         <div class="mt-5 flex flex-col gap-5">
+            <AppInput
+                v-if="isTitleEditable"
+                v-model="title"
+                field-id="details-title"
+                label="Judul"
+                :max-length="MAX_TITLE_LENGTH"
+                placeholder="Nama yang tampil di hasil pencarian."
+                :error="errors.title"
+            />
+
             <AppInput
                 v-model="description"
                 field-id="details-description"

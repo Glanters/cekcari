@@ -90,7 +90,11 @@ async function requestCrawl() {
             pengelola domain untuk mengajukan normalisasi.
         </p>
 
-        <div v-if="domain.crawl_status === 'redirected'" class="mt-2 rounded-2xl bg-warning-50 p-3 text-sm text-warning-700">
+        <p v-if="domain.crawl_status === 'bot_blocked'" class="mt-2 rounded-2xl bg-warning-50 p-3 text-sm text-warning-700">
+            Situs ini memakai proteksi anti-bot, jadi isinya tidak bisa dibaca otomatis. Link tetap terdaftar dan bisa
+            dicari. Isi judul, deskripsi, dan tag sendiri di kolom Deskripsi dan tag.
+        </p>
+        <div v-else-if="domain.crawl_status === 'redirected'" class="mt-2 rounded-2xl bg-warning-50 p-3 text-sm text-warning-700">
             <p>
                 Link ini mengalihkan pengunjung ke
                 <span class="font-mono font-medium break-all">{{ redirectHost }}</span>, domain yang berbeda.

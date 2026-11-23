@@ -147,6 +147,62 @@ test.group('Panel domain: mengubah deskripsi dan tag', (group) => {
         assert.deepEqual(await tagNamesOf(domain), ['pilihan'])
     })
 
+    test('crawl menandai link yang menolak bot dan pemilik boleh mengisi judulnya sendiri', async ({
+        client,
+        assert,
+    }) => {
+        const owner = await createUser()
+        const domain = await createDomain(
+            {
+                url: 'https://heylink.me/mancingduit333',
+                host: 'heylink.me',
+                title: 'mancingduit333',
+                crawlStatus: 'pending',
+            },
+            owner
+        )
+        fakeRemoteSites({
+            'https://heylink.me/mancingduit333': { status: 403, body: 'Just a moment...' },
+        })
+
+        const job = await app.container.make(CrawlDomainJob)
+        await job.handle({ domainId: domain.id })
+
+        await domain.refresh()
+        assert.equal(domain.crawlStatus, 'bot_blocked')
+        assert.equal(domain.title, 'mancingduit333')
+
+        const response = await panel(client)
+            .put(`/api/v1/domains/${domain.id}/details`)
+            .json({
+                title: '  Mancing Duit Official  ',
+                description: 'Kumpulan link resmi.',
+                tags: [],
+            })
+            .withCsrfToken()
+            .loginAs(owner)
+
+        response.assertStatus(200)
+        response.assertBodyContains({
+            data: { title: 'Mancing Duit Official', crawl_status: 'bot_blocked' },
+        })
+    })
+
+    test('judul hanya bisa diubah untuk link yang menolak bot', async ({ client, assert }) => {
+        const owner = await createUser()
+        const domain = await createDomain({ title: 'Judul dari situs', crawlStatus: 'done' }, owner)
+
+        const response = await panel(client)
+            .put(`/api/v1/domains/${domain.id}/details`)
+            .json({ title: 'Judul buatan sendiri', description: 'Deskripsi.', tags: [] })
+            .withCsrfToken()
+            .loginAs(owner)
+
+        response.assertStatus(422)
+        await domain.refresh()
+        assert.equal(domain.title, 'Judul dari situs')
+    })
+
     test('crawl ulang tetap memperbarui tag otomatis bila pemilik hanya mengubah deskripsi', async ({
         client,
         assert,
