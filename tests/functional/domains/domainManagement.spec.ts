@@ -225,6 +225,47 @@ test.group('Panel domain: menambah dan mengubah link', (group) => {
         assert.lengthOf(await queuedCrawlDomainIds(), 2)
     })
 
+    test('menerima alamat IP publik sebagai link', async ({ client, assert }) => {
+        fakeRemoteSites({
+            '165.22.56.88/favicon.ico': { status: 404 },
+            'https://165.22.56.88/*': htmlPage('<title>Server Saya</title><body>Halo</body>'),
+        })
+
+        const response = await panel(client)
+            .post('/api/v1/domains')
+            .json({ url: '165.22.56.88' })
+            .withCsrfToken()
+            .loginAs(await createSuperadmin())
+
+        response.assertStatus(201)
+        response.assertBodyContains({
+            data: { url: 'https://165.22.56.88', host: '165.22.56.88', title: 'Server Saya' },
+        })
+        assert.lengthOf(await queuedCrawlDomainIds(), 1)
+    })
+
+    test('menolak IP jaringan internal dan IP yang rusak', async ({ client, assert }) => {
+        const admin = await createSuperadmin()
+
+        const internal = await panel(client)
+            .post('/api/v1/domains')
+            .json({ url: '10.0.0.5' })
+            .withCsrfToken()
+            .loginAs(admin)
+        const malformed = await panel(client)
+            .post('/api/v1/domains')
+            .json({ url: '999.1.1.1' })
+            .withCsrfToken()
+            .loginAs(admin)
+
+        internal.assertStatus(422)
+        internal.assertBodyContains({
+            errors: { url: ['Alamat mengarah ke jaringan internal dan tidak dapat diproses.'] },
+        })
+        malformed.assertStatus(422)
+        assert.lengthOf(await Domain.all(), 0)
+    })
+
     test('tetap menolak situs yang menjawab 401 atau 429 karena bukan tantangan bot', async ({
         client,
         assert,

@@ -1,7 +1,12 @@
 export const MAX_SITES_PER_BATCH = 20;
 
-// Alamat situs boleh polos ("psms.com") atau lengkap ("https://psms.com/beranda").
-const SITE_ADDRESS_PATTERN = /^(https?:\/\/)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(:\d+)?(\/\S*)?$/i;
+const IPV4_OCTET = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
+const DOMAIN_HOST = '(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}';
+const IPV4_HOST = `(?:${IPV4_OCTET}\\.){3}${IPV4_OCTET}`;
+
+// Alamat situs boleh polos ("psms.com") atau lengkap ("https://psms.com/beranda"); host boleh nama domain
+// atau IPv4 publik ("165.22.56.88"). IP jaringan internal ditolak server saat situs dibaca.
+const SITE_ADDRESS_PATTERN = new RegExp(`^(https?:\\/\\/)?(?:${DOMAIN_HOST}|${IPV4_HOST})(:\\d+)?(\\/\\S*)?$`, 'i');
 
 export function isSiteAddress(value) {
     return SITE_ADDRESS_PATTERN.test(String(value ?? '').trim());

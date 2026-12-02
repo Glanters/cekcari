@@ -16,6 +16,18 @@ describe('isSiteAddress', () => {
         expect(isSiteAddress('https://persija.com/berita')).toBe(true);
     });
 
+    it('menerima alamat IPv4, polos maupun lengkap dengan path', () => {
+        expect(isSiteAddress('165.22.56.88')).toBe(true);
+        expect(isSiteAddress('https://165.22.56.88/')).toBe(true);
+        expect(isSiteAddress('http://165.22.56.88/beranda')).toBe(true);
+    });
+
+    it('menolak IP yang rusak', () => {
+        expect(isSiteAddress('999.1.1.1')).toBe(false);
+        expect(isSiteAddress('165.22.56')).toBe(false);
+        expect(isSiteAddress('165.22.56.88.1')).toBe(false);
+    });
+
     it('menolak teks yang bukan alamat situs', () => {
         expect(isSiteAddress('persebaya')).toBe(false);
         expect(isSiteAddress('ftp://psms.com')).toBe(false);
@@ -65,6 +77,11 @@ describe('addressKeyOf', () => {
 describe('hostOf', () => {
     it('mengambil nama host dalam huruf kecil', () => {
         expect(hostOf('HTTPS://Persib.com/tiket?x=1')).toBe('persib.com');
+    });
+
+    it('mengambil IP sebagai host dan menyamakan link IP yang hanya beda skema atau garis miring', () => {
+        expect(hostOf('https://165.22.56.88/')).toBe('165.22.56.88');
+        expect(addressKeyOf('https://165.22.56.88/')).toBe(addressKeyOf('165.22.56.88'));
     });
 });
 
