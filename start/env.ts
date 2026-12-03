@@ -12,6 +12,8 @@ export default await Env.create(new URL('../', import.meta.url), {
     // Dua domain: pencarian publik dan panel pemilik (nama host tanpa skema dan port).
     SEARCH_DOMAIN: Env.schema.string(),
     PANEL_DOMAIN: Env.schema.string(),
+    // Domain pencarian tambahan, dipisah koma (mis. carikan.id). Panel tetap satu: PANEL_DOMAIN.
+    SEARCH_EXTRA_DOMAINS: Env.schema.string.optional(),
     // Alamat lengkap domain pencarian untuk canonical, sitemap, dan Open Graph.
     SEARCH_URL: Env.schema.string({ format: 'url', tld: false }),
     GOOGLE_SITE_VERIFICATION: Env.schema.string.optional(),

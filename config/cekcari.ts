@@ -3,8 +3,18 @@ import env from '#start/env'
 /**
  * Pengaturan khusus CekCari. Nilai rahasia tetap hanya dibaca dari .env.
  */
+const searchDomain = env.get('SEARCH_DOMAIN').trim().toLowerCase()
+// Domain pencarian tambahan (dipisah koma): menampilkan pencarian yang sama dengan domain utama.
+const extraSearchDomains = (env.get('SEARCH_EXTRA_DOMAINS') ?? '')
+    .split(',')
+    .map((domain) => domain.trim().toLowerCase())
+    .filter((domain) => domain !== '' && domain !== searchDomain)
+
 export const domains = {
-    search: env.get('SEARCH_DOMAIN'),
+    // Domain pencarian utama; alamatnya dipakai bila domain asal permintaan tidak dikenal.
+    search: searchDomain,
+    extraSearch: [...new Set(extraSearchDomains)],
+    allSearch: [searchDomain, ...new Set(extraSearchDomains)],
     panel: env.get('PANEL_DOMAIN'),
 }
 

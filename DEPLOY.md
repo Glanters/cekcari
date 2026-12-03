@@ -6,7 +6,12 @@ manual (tidak ada skrip pemasang otomatis dan tidak memakai Docker).
 | Domain | Isi |
 |---|---|
 | Domain pencarian (`SEARCH_DOMAIN`) | Pencarian publik |
-| Domain panel (`PANEL_DOMAIN`) | Panel pemilik situs |
+| Domain pencarian tambahan (`SEARCH_EXTRA_DOMAINS`, opsional) | Pencarian yang sama di alamat lain, mis. `carikan.id`. Dipisah koma |
+| Domain panel (`PANEL_DOMAIN`) | Panel pemilik situs (hanya satu) |
+
+Domain pencarian tambahan memakai alamatnya sendiri untuk canonical, sitemap, dan Open Graph. Setelah menambahkannya
+di `.env`: arahkan A record domain itu ke IP server, `pm2 restart ecosystem.config.cjs --update-env`, lalu jalankan
+ulang `sudo bash deploy/setup-domain.sh` agar Nginx dan sertifikat ikut memuatnya.
 
 ## 1. Paket sekali pasang
 

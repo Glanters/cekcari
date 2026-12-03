@@ -15,27 +15,39 @@ const FIRST_OF_MANY_SEGMENTS = { match: /^(?!(api|build)$).+$/ }
 
 // Domain pencarian: hanya halaman yang benar-benar ada yang dijawab 200, selebihnya 404,
 // agar mesin pencari tidak mengindeks halaman kosong.
-router
-    .group(() => {
-        router.get('/robots.txt', [CrawlerFilesController, 'searchRobots'])
-        router.get('/sitemap.xml', [CrawlerFilesController, 'searchSitemap'])
-        router.get('/', [SpaPagesController, 'searchHome'])
-        router.get('/cari', [SpaPagesController, 'searchResults'])
-        router.get('/pasang-aplikasi', [SpaPagesController, 'installGuide'])
-        router.get('/:section', [SpaPagesController, 'searchNotFound']).where('section', SINGLE_SEGMENT).as('search_pages.not_found')
-        router
-            .get('/:section/*', [SpaPagesController, 'searchNotFound'])
-            .where('section', FIRST_OF_MANY_SEGMENTS)
-            .as('search_pages.not_found_nested')
-    })
-    .domain(domains.search)
+// Berlaku untuk domain pencarian utama dan tambahan; nama rute diberi nama domain agar tetap unik.
+for (const host of domains.allSearch) {
+    router
+        .group(() => {
+            router.get('/robots.txt', [CrawlerFilesController, 'searchRobots'])
+            router.get('/sitemap.xml', [CrawlerFilesController, 'searchSitemap'])
+            router.get('/', [SpaPagesController, 'searchHome'])
+            router.get('/cari', [SpaPagesController, 'searchResults'])
+            router.get('/pasang-aplikasi', [SpaPagesController, 'installGuide'])
+            router
+                .get('/:section', [SpaPagesController, 'searchNotFound'])
+                .where('section', SINGLE_SEGMENT)
+                .as(`search_pages.not_found.${host}`)
+            router
+                .get('/:section/*', [SpaPagesController, 'searchNotFound'])
+                .where('section', FIRST_OF_MANY_SEGMENTS)
+                .as(`search_pages.not_found_nested.${host}`)
+        })
+        .domain(host)
+}
 
 // Domain panel: semua halaman ditangani Vue Router, dan seluruhnya tertutup untuk mesin pencari.
 router
     .group(() => {
         router.get('/robots.txt', [CrawlerFilesController, 'panelRobots'])
         router.get('/', [SpaPagesController, 'panel']).as('panel_pages.home')
-        router.get('/:section', [SpaPagesController, 'panel']).where('section', SINGLE_SEGMENT).as('panel_pages.single')
-        router.get('/:section/*', [SpaPagesController, 'panel']).where('section', FIRST_OF_MANY_SEGMENTS).as('panel_pages.nested')
+        router
+            .get('/:section', [SpaPagesController, 'panel'])
+            .where('section', SINGLE_SEGMENT)
+            .as('panel_pages.single')
+        router
+            .get('/:section/*', [SpaPagesController, 'panel'])
+            .where('section', FIRST_OF_MANY_SEGMENTS)
+            .as('panel_pages.nested')
     })
     .domain(domains.panel)

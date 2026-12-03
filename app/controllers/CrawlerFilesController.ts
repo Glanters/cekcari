@@ -1,19 +1,20 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { seo } from '#config/cekcari'
+import { searchUrlOf } from '#support/searchDomains'
 
 /**
  * robots.txt dan sitemap.xml dibuat per domain: domain pencarian terbuka untuk mesin pencari,
  * domain panel ditutup seluruhnya.
  */
 export default class CrawlerFilesController {
-    async searchRobots({ response }: HttpContext) {
+    async searchRobots({ request, response }: HttpContext) {
         const lines = seo.isIndexingAllowed
             ? [
                   'User-agent: *',
                   'Allow: /',
                   'Disallow: /api/',
                   '',
-                  `Sitemap: ${seo.searchUrl}/sitemap.xml`,
+                  `Sitemap: ${searchUrlOf(request.hostname() ?? '')}/sitemap.xml`,
               ]
             : ['User-agent: *', 'Disallow: /']
 
@@ -29,9 +30,10 @@ export default class CrawlerFilesController {
     }
 
     // Hanya beranda yang layak diindeks; halaman hasil pencarian sengaja tidak dimasukkan.
-    async searchSitemap({ response, view }: HttpContext) {
+    async searchSitemap({ request, response, view }: HttpContext) {
+        const searchUrl = searchUrlOf(request.hostname() ?? '')
         const sitemap = await view.render('sitemap', {
-            urls: [`${seo.searchUrl}/`, `${seo.searchUrl}/pasang-aplikasi`],
+            urls: [`${searchUrl}/`, `${searchUrl}/pasang-aplikasi`],
         })
 
         return response.header('Content-Type', 'application/xml; charset=UTF-8').send(sitemap)

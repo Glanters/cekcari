@@ -14,7 +14,7 @@ import { domains } from '#config/cekcari'
 
 // Cek kesehatan untuk load balancer/monitor. Didaftarkan per domain karena rute yang terikat domain
 // tidak pernah jatuh ke rute tanpa domain.
-for (const host of [domains.search, domains.panel]) {
+for (const host of [...domains.allSearch, domains.panel]) {
     router
         .get('/up', ({ response }) => response.ok({ status: 'ok' }))
         .domain(host)

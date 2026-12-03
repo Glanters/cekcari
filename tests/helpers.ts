@@ -27,3 +27,6 @@ function onHost(client: ApiClient, host: string): HostRequests {
 export const search = (client: ApiClient) => onHost(client, domains.search)
 
 export const panel = (client: ApiClient) => onHost(client, domains.panel)
+
+// Domain pencarian tambahan pertama; kosong bila SEARCH_EXTRA_DOMAINS tidak diisi (test yang memakainya dilewati).
+export const searchExtra = (client: ApiClient) => onHost(client, domains.extraSearch[0] ?? '')

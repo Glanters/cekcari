@@ -3,7 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import ShieldMiddleware from '@adonisjs/shield/shield_middleware'
 import type { ShieldConfig } from '@adonisjs/shield/types'
-import { domains } from '#config/cekcari'
+import { isSearchHost } from '#support/searchDomains'
 
 let searchDomainShield: ShieldMiddleware | null = null
 
@@ -30,10 +30,9 @@ async function shieldWithoutCsrf(): Promise<ShieldMiddleware> {
 
 export default class DomainShieldMiddleware {
     async handle(ctx: HttpContext, next: NextFn) {
-        const shield =
-            ctx.request.hostname() === domains.search
-                ? await shieldWithoutCsrf()
-                : await app.container.make(ShieldMiddleware)
+        const shield = isSearchHost(ctx.request.hostname() ?? '')
+            ? await shieldWithoutCsrf()
+            : await app.container.make(ShieldMiddleware)
 
         return shield.handle(ctx, next)
     }

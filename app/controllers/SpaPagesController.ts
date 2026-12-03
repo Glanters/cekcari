@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { seo } from '#config/cekcari'
+import { searchUrlOf } from '#support/searchDomains'
 
 const SEARCH_ENTRY = 'resources/js/search.js'
 const PANEL_ENTRY = 'resources/js/panel.js'
@@ -22,16 +23,19 @@ export default class SpaPagesController {
         return this.render(ctx, SEARCH_ENTRY, {
             title: seo.defaultTitle,
             description: seo.defaultDescription,
-            canonical: `${seo.searchUrl}/`,
+            canonical: `${searchUrlOf(ctx.request.hostname() ?? '')}/`,
             robots: 'index, follow',
-            structuredData: siteStructuredData(),
+            structuredData: siteStructuredData(searchUrlOf(ctx.request.hostname() ?? '')),
         })
     }
 
     // Halaman hasil pencarian internal tidak diindeks (anjuran Google), tetapi tautannya tetap boleh diikuti.
     async searchResults(ctx: HttpContext) {
         const query = ctx.request.qs().q
-        const keyword = limitText(typeof query === 'string' ? query.trim() : '', MAX_KEYWORD_IN_TITLE)
+        const keyword = limitText(
+            typeof query === 'string' ? query.trim() : '',
+            MAX_KEYWORD_IN_TITLE
+        )
 
         return this.render(ctx, SEARCH_ENTRY, {
             title: keyword !== '' ? `${keyword} — Hasil pencarian CekCari` : seo.defaultTitle,
@@ -47,7 +51,7 @@ export default class SpaPagesController {
         return this.render(ctx, SEARCH_ENTRY, {
             title: `Cara pasang aplikasi ${seo.siteName} di Android dan iPhone`,
             description: `Pasang ${seo.siteName} di layar utama ponsel Android atau iPhone dalam beberapa ketukan, tanpa Play Store atau App Store.`,
-            canonical: `${seo.searchUrl}/pasang-aplikasi`,
+            canonical: `${searchUrlOf(ctx.request.hostname() ?? '')}/pasang-aplikasi`,
             robots: 'index, follow',
             structuredData: null,
         })
@@ -93,7 +97,7 @@ export default class SpaPagesController {
             isInstallable: entry === SEARCH_ENTRY,
             site: {
                 name: seo.siteName,
-                imageUrl: `${seo.searchUrl}${seo.imagePath}`,
+                imageUrl: `${searchUrlOf(ctx.request.hostname() ?? '')}${seo.imagePath}`,
                 googleSiteVerification: seo.googleSiteVerification,
             },
         })
@@ -101,14 +105,19 @@ export default class SpaPagesController {
 }
 
 // Data terstruktur agar Google mengenali nama situs "CekCari" beserta logonya.
-function siteStructuredData(): string {
-    const homeUrl = `${seo.searchUrl}/`
+function siteStructuredData(baseUrl: string): string {
+    const homeUrl = `${baseUrl}/`
 
     const json = JSON.stringify({
         '@context': 'https://schema.org',
         '@graph': [
             { '@type': 'WebSite', 'name': seo.siteName, 'url': homeUrl, 'inLanguage': 'id-ID' },
-            { '@type': 'Organization', 'name': seo.siteName, 'url': homeUrl, 'logo': `${seo.searchUrl}${seo.imagePath}` },
+            {
+                '@type': 'Organization',
+                'name': seo.siteName,
+                'url': homeUrl,
+                'logo': `${baseUrl}${seo.imagePath}`,
+            },
         ],
     })
 
@@ -120,5 +129,7 @@ function siteStructuredData(): string {
 function limitText(value: string, limit: number): string {
     const characters = [...value]
 
-    return characters.length <= limit ? value : `${characters.slice(0, limit).join('').trimEnd()}...`
+    return characters.length <= limit
+        ? value
+        : `${characters.slice(0, limit).join('').trimEnd()}...`
 }

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
-# Menghubungkan CekCari ke dua domainnya — Nginx dan sertifikat sekaligus.
+# Menghubungkan CekCari ke domainnya — Nginx dan sertifikat sekaligus.
 #
 #   sudo ./deploy/setup-domain.sh                 # jalur dipilih sendiri (Cloudflare / Let's Encrypt)
 #   sudo ./deploy/setup-domain.sh --cloudflare
 #   sudo ./deploy/setup-domain.sh --letsencrypt
 #
-# Domain dan port dibaca dari .env (SEARCH_DOMAIN, PANEL_DOMAIN, PORT), jadi tidak bisa berbeda
+# Domain dan port dibaca dari .env (SEARCH_DOMAIN, SEARCH_EXTRA_DOMAINS, PANEL_DOMAIN, PORT), jadi tidak bisa berbeda
 # dari yang dipakai aplikasi. Bila www.<SEARCH_DOMAIN> punya DNS (mis. www.cekcari.com), alamat itu
 # ikut masuk sertifikat dan dialihkan 301 ke SEARCH_DOMAIN, supaya Google hanya melihat satu alamat.
 # Ganti domain (mis. dari server uji ke cekcari.com) cukup ubah .env lalu jalankan ulang skrip ini:
@@ -80,6 +80,8 @@ done
 
 SEARCH_DOMAIN="$(nilai_env SEARCH_DOMAIN)"
 PANEL_DOMAIN="$(nilai_env PANEL_DOMAIN)"
+# Domain pencarian tambahan (dipisah koma), mis. carikan.id. Boleh kosong.
+SEARCH_EXTRA_DOMAINS="$(nilai_env SEARCH_EXTRA_DOMAINS || true)"
 APP_PORT="$(nilai_env PORT)"
 
 [[ -n "$SEARCH_DOMAIN" && -n "$PANEL_DOMAIN" && -n "$APP_PORT" ]] ||
@@ -88,6 +90,14 @@ APP_PORT="$(nilai_env PORT)"
     gagal "Domain di .env masih nilai pengembangan (localhost). Isi domain server yang sebenarnya."
 
 DOMAINS=("$SEARCH_DOMAIN" "$PANEL_DOMAIN")
+
+IFS=',' read -r -a EXTRA_DOMAINS <<<"$SEARCH_EXTRA_DOMAINS"
+for domain in "${EXTRA_DOMAINS[@]}"; do
+    domain="$(echo "$domain" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+    [[ -n "$domain" && "$domain" != "$SEARCH_DOMAIN" ]] || continue
+    [[ "$domain" != *localhost* ]] || gagal "SEARCH_EXTRA_DOMAINS masih memuat nilai pengembangan (localhost): $domain"
+    DOMAINS+=("$domain")
+done
 
 # www hanya dipakai sebagai pengalihan ke domain pencarian, dan hanya bila DNS-nya memang ada.
 WWW_DOMAIN=""
@@ -285,8 +295,12 @@ fi
 
 info "Memasang konfigurasi Nginx …"
 
-sed -e "s|__SEARCH_DOMAIN__|$SEARCH_DOMAIN|g" \
-    -e "s|__PANEL_DOMAIN__|$PANEL_DOMAIN|g" \
+# Semua domain yang dilayani aplikasi (pencarian utama, panel, pencarian tambahan). www tidak ikut:
+# blok server-nya ditulis terpisah di bawah sebagai pengalihan.
+SERVER_NAMES="${DOMAINS[*]}"
+[[ -z "$WWW_DOMAIN" ]] || SERVER_NAMES="${SERVER_NAMES/ $WWW_DOMAIN/}"
+
+sed -e "s|__SERVER_NAMES__|$SERVER_NAMES|g" \
     -e "s|__APP_PORT__|$APP_PORT|g" \
     -e "s|__SSL_CERTIFICATE__|$JALUR_CERT|g" \
     -e "s|__SSL_CERTIFICATE_KEY__|$JALUR_KEY|g" \
@@ -343,11 +357,12 @@ systemctl reload nginx 2>/dev/null || systemctl start nginx
 
 # ------------------------------------------------------------------- periksa
 
-for domain in "$SEARCH_DOMAIN" "$PANEL_DOMAIN"; do
+for domain in "${DOMAINS[@]}"; do
+    [[ "$domain" != "$WWW_DOMAIN" ]] || continue
     HASIL="$(curl -sk --max-time 10 --resolve "$domain:443:127.0.0.1" "https://$domain/up" || true)"
     [[ "$HASIL" == *'"status":"ok"'* ]] || gagal "nginx tidak meneruskan $domain ke CekCari (jawaban: ${HASIL:-tidak ada})."
 done
 
-hijau "Nginx aktif untuk $SEARCH_DOMAIN dan $PANEL_DOMAIN."
+hijau "Nginx aktif untuk ${SERVER_NAMES}."
 echo
-echo "Buka https://$SEARCH_DOMAIN dan https://$PANEL_DOMAIN/masuk."
+echo "Buka https://$SEARCH_DOMAIN (pencarian), https://$PANEL_DOMAIN/masuk (panel), dan domain pencarian tambahan bila ada."

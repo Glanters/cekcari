@@ -2,7 +2,7 @@ import app from '@adonisjs/core/services/app'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import SessionMiddleware from '@adonisjs/session/session_middleware'
-import { domains } from '#config/cekcari'
+import { isSearchHost } from '#support/searchDomains'
 
 /**
  * Sesi hanya untuk panel. Pencarian publik tidak punya login, jadi pengunjungnya tidak diberi
@@ -10,7 +10,7 @@ import { domains } from '#config/cekcari'
  */
 export default class PanelSessionMiddleware {
     async handle(ctx: HttpContext, next: NextFn) {
-        if (ctx.request.hostname() === domains.search) {
+        if (isSearchHost(ctx.request.hostname() ?? '')) {
             return next()
         }
 
