@@ -36,7 +36,8 @@
 
 /*
  * Satu-satunya sumber warna, huruf, bayangan, dan gerak aplikasi CekCari.
- * Identitas: hitam hangat + aksen emas; Space Grotesk untuk judul, DM Sans untuk teks.
+ * Identitas: grafit hangat + emas sampanye (emas yang diredam, bukan kuning terang), dipakai polos
+ * tanpa gradasi atau pendar; kilau emas cukup datang dari logo. Space Grotesk untuk judul, DM Sans untuk teks.
  */
 @theme {
     --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
@@ -44,31 +45,34 @@
     /* Khusus alamat situs dan data kecil: alamat dibaca seperti alamat, bukan seperti kalimat. */
     --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
 
-    --color-canvas: #faf8f3;
+    /* Kertas putih tulang yang netral, bukan krem kekuningan. */
+    --color-canvas: #f6f5f2;
     --color-surface: #ffffff;
 
-    --color-ink-50: #fafaf9;
-    --color-ink-100: #f5f5f4;
-    --color-ink-200: #e7e5e4;
-    --color-ink-300: #d6d3d1;
-    --color-ink-400: #a8a29e;
-    --color-ink-500: #78716c;
-    --color-ink-600: #57534e;
-    --color-ink-700: #44403c;
-    --color-ink-800: #292524;
-    --color-ink-900: #1c1917;
-    --color-ink-950: #0c0a09;
+    /* Grafit hangat: hitam pekat tanpa semburat cokelat. */
+    --color-ink-50: #f7f5f1;
+    --color-ink-100: #efece6;
+    --color-ink-200: #e2ded6;
+    --color-ink-300: #c9c4bb;
+    --color-ink-400: #9e988f;
+    --color-ink-500: #6f6a63;
+    --color-ink-600: #524e48;
+    --color-ink-700: #383531;
+    --color-ink-800: #23211f;
+    --color-ink-900: #161514;
+    --color-ink-950: #0b0b0a;
 
-    --color-brand-50: #fdf9ec;
-    --color-brand-100: #f9efcb;
-    --color-brand-200: #f2dc93;
-    --color-brand-300: #e9c35a;
-    --color-brand-400: #ddaa34;
-    --color-brand-500: #c98f1c;
-    --color-brand-600: #a16207;
-    --color-brand-700: #85500d;
-    --color-brand-800: #6d4112;
-    --color-brand-900: #5c3714;
+    /* Emas sampanye: kejenuhan rendah agar terasa mewah, tidak norak. */
+    --color-brand-50: #faf6ec;
+    --color-brand-100: #f2e9d2;
+    --color-brand-200: #e5d3a6;
+    --color-brand-300: #d4b87a;
+    --color-brand-400: #c19d58;
+    --color-brand-500: #a98443;
+    --color-brand-600: #8a6a31;
+    --color-brand-700: #6e5427;
+    --color-brand-800: #574222;
+    --color-brand-900: #47371e;
 
     --color-success-50: #effcf3;
     --color-success-600: #198a4a;
@@ -82,13 +86,13 @@
     --color-danger-600: #cf3434;
     --color-danger-700: #a82626;
 
-    --shadow-search: 0 1px 2px rgb(28 25 23 / 0.06), 0 8px 24px -6px rgb(28 25 23 / 0.12);
-    --shadow-search-focus: 0 1px 2px rgb(28 25 23 / 0.08), 0 14px 36px -8px rgb(161 98 7 / 0.28);
-    --shadow-popover: 0 12px 32px -8px rgb(28 25 23 / 0.22);
+    --shadow-search: 0 1px 2px rgb(22 21 20 / 0.06), 0 8px 24px -6px rgb(22 21 20 / 0.12);
+    --shadow-search-focus: 0 1px 2px rgb(22 21 20 / 0.08), 0 14px 36px -10px rgb(22 21 20 / 0.28);
+    --shadow-popover: 0 12px 32px -8px rgb(22 21 20 / 0.22);
     --shadow-glass: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 20px 50px -20px rgb(0 0 0 / 0.7);
-    --shadow-glow: 0 0 0 1px rgb(221 170 52 / 0.35), 0 18px 60px -12px rgb(221 170 52 / 0.35);
-    --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 4px 16px -8px rgb(28 25 23 / 0.08);
-    --shadow-card-hover: 0 1px 2px rgb(28 25 23 / 0.05), 0 18px 40px -16px rgb(28 25 23 / 0.2);
+    --shadow-glow: 0 0 0 1px rgb(212 184 122 / 0.45), 0 10px 24px -14px rgb(0 0 0 / 0.55);
+    --shadow-card: 0 1px 2px rgb(22 21 20 / 0.04), 0 4px 16px -8px rgb(22 21 20 / 0.08);
+    --shadow-card-hover: 0 1px 2px rgb(22 21 20 / 0.05), 0 18px 40px -16px rgb(22 21 20 / 0.2);
 
     --animate-fade-in: fade-in 150ms ease-out;
     --animate-slide-up: slide-up 200ms ease-out;
@@ -154,19 +158,17 @@
     }
 }
 
-/* Latar gelap halaman pengunjung: cahaya emas lembut di tengah atas. */
+/* Latar gelap halaman pengunjung: grafit dengan satu cahaya hangat yang sangat tipis di tengah atas. */
 @utility bg-hero {
     background-color: var(--color-ink-950);
-    background-image:
-        radial-gradient(60% 45% at 50% 30%, rgb(221 170 52 / 0.16), transparent 70%),
-        radial-gradient(40% 35% at 85% 90%, rgb(161 98 7 / 0.12), transparent 70%);
+    background-image: radial-gradient(60% 45% at 50% 30%, rgb(193 157 88 / 0.07), transparent 70%);
 }
 
 /* Kisi tipis yang memudar ke tepi, memberi kesan presisi tanpa mengganggu konten. */
 @utility bg-grid-fade {
     background-image:
-        linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
-        linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+        linear-gradient(to right, rgb(255 255 255 / 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgb(255 255 255 / 0.03) 1px, transparent 1px);
     background-size: 56px 56px;
     mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 75%);
 }
@@ -177,19 +179,18 @@
  */
 @utility lens-glass {
     border-radius: 9999px;
-    border: 1px solid rgb(221 170 52 / 0.22);
+    border: 1px solid rgb(193 157 88 / 0.2);
     background-image: radial-gradient(circle at 50% 42%, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.012) 55%, transparent 72%);
     box-shadow:
         inset 0 0 0 10px rgb(255 255 255 / 0.012),
-        inset 0 0 0 11px rgb(221 170 52 / 0.08),
-        inset 0 30px 80px -40px rgb(255 255 255 / 0.08),
-        0 0 140px -20px rgb(221 170 52 / 0.12);
+        inset 0 0 0 11px rgb(193 157 88 / 0.06),
+        inset 0 30px 80px -40px rgb(255 255 255 / 0.06);
 }
 
 /* Kilau yang mengitari bingkai lensa; hanya cincin tepinya yang terlihat. */
 @utility lens-glint {
     border-radius: 9999px;
-    background-image: conic-gradient(from 0deg, transparent 0 62%, rgb(233 195 90 / 0.55) 75%, transparent 86% 100%);
+    background-image: conic-gradient(from 0deg, transparent 0 62%, rgb(212 184 122 / 0.3) 75%, transparent 86% 100%);
     mask-image: radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 1px));
 }
 
@@ -202,14 +203,7 @@
     border-radius: 9999px;
     transform-origin: 0 50%;
     transform: rotate(45deg) translateY(-50%);
-    background-image: linear-gradient(90deg, rgb(221 170 52 / 0.55), rgb(161 98 7 / 0.25) 55%, transparent);
-    box-shadow: 0 0 40px rgb(221 170 52 / 0.15);
-}
-
-@utility text-gold-gradient {
-    background-image: linear-gradient(120deg, var(--color-brand-200), var(--color-brand-400) 55%, var(--color-brand-500));
-    background-clip: text;
-    color: transparent;
+    background-image: linear-gradient(90deg, rgb(193 157 88 / 0.45), rgb(138 106 49 / 0.2) 55%, transparent);
 }
 
 /*

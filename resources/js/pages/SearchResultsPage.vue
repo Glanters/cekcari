@@ -205,11 +205,11 @@ watch(
 
                     <section
                         v-if="promoted && currentPage === 1"
-                        class="relative mt-5 rounded-3xl border border-brand-300/70 bg-linear-to-br from-brand-50 to-surface px-5 shadow-card sm:px-7"
+                        class="relative mt-5 rounded-3xl border border-brand-300/70 bg-brand-50 px-5 shadow-card sm:px-7"
                         aria-label="Promosi"
                     >
                         <span
-                            class="absolute top-0 right-5 -translate-y-1/2 rounded-full bg-linear-to-br from-brand-300 to-brand-500 px-3 py-1 font-display text-xs font-semibold tracking-wide text-ink-950 shadow-glow sm:right-7"
+                            class="absolute top-0 right-5 -translate-y-1/2 rounded-full bg-brand-300 px-3 py-1 font-display text-xs font-semibold tracking-wide text-ink-950 shadow-glow sm:right-7"
                         >
                             Promosi
                         </span>

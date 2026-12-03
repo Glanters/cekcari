@@ -23,7 +23,7 @@ const ONBOARDING_STEPS = [
             <div class="mt-8 lg:mt-auto lg:mb-auto">
                 <p class="font-display text-2xl leading-tight font-semibold tracking-tight text-ink-50 sm:text-3xl lg:text-4xl">
                     Cukup tempel link.<br />
-                    <span class="text-gold-gradient">Sisanya kami kerjakan.</span>
+                    <span class="text-brand-300">Sisanya kami kerjakan.</span>
                 </p>
 
                 <ol class="mt-10 hidden flex-col gap-6 lg:flex">

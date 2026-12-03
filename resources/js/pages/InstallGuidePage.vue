@@ -97,7 +97,7 @@ const QUESTIONS = [
 ];
 
 const TAB_TRIGGER_CLASSES =
-    'flex h-11 flex-1 cursor-pointer items-center justify-center rounded-full font-display text-sm font-semibold text-ink-300 transition-colors hover:text-ink-50 data-[state=active]:bg-linear-to-br data-[state=active]:from-brand-300 data-[state=active]:to-brand-500 data-[state=active]:text-ink-950';
+    'flex h-11 flex-1 cursor-pointer items-center justify-center rounded-full font-display text-sm font-semibold text-ink-300 transition-colors hover:text-ink-50 data-[state=active]:bg-brand-300 data-[state=active]:text-ink-950';
 </script>
 
 <template>
@@ -136,7 +136,7 @@ const TAB_TRIGGER_CLASSES =
                 <TabsContent value="android" class="mt-8 focus-visible:outline-none">
                     <div
                         v-if="canInstallDirectly"
-                        class="mb-8 flex flex-col gap-3 rounded-2xl border border-brand-300/70 bg-linear-to-br from-brand-50 to-surface p-4 sm:flex-row sm:items-center"
+                        class="mb-8 flex flex-col gap-3 rounded-2xl border border-brand-300/70 bg-brand-50 p-4 sm:flex-row sm:items-center"
                     >
                         <p class="flex-1 text-sm text-ink-700">
                             <span class="block font-semibold text-ink-900">Bisa langsung dipasang</span>

@@ -81,7 +81,7 @@ const columns = [
                 h(
                     'span',
                     {
-                        class: 'grid size-9 shrink-0 place-items-center rounded-full bg-linear-to-br from-brand-200 to-brand-500 font-display text-xs font-semibold text-ink-950',
+                        class: 'grid size-9 shrink-0 place-items-center rounded-full bg-brand-200 font-display text-xs font-semibold text-ink-950',
                         'aria-hidden': 'true',
                     },
                     initialsOf(row.original.name),

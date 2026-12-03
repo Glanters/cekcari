@@ -33,7 +33,7 @@ async function setPromotion(isPromoted) {
 <template>
     <section
         class="rounded-3xl border p-6 transition-colors"
-        :class="domain.is_promoted ? 'border-brand-300/70 bg-linear-to-br from-brand-50 to-surface' : 'border-ink-200/70 bg-surface'"
+        :class="domain.is_promoted ? 'border-brand-300/70 bg-brand-50' : 'border-ink-200/70 bg-surface'"
         aria-labelledby="promotion-heading"
     >
         <div class="flex items-start justify-between gap-4">
