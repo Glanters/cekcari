@@ -23,6 +23,7 @@ export function presentPanelDomain(domain: Domain, canManage: boolean) {
         is_promoted: domain.isPromoted,
         tags: domain.tags.map((tag) => tag.name),
         // true: diisi pemilik sendiri, tidak ditimpa saat data situs dibaca ulang.
+        is_title_edited: domain.titleEditedAt !== null,
         is_description_edited: domain.descriptionEditedAt !== null,
         is_tags_edited: domain.tagsEditedAt !== null,
         crawl_status: domain.crawlStatus,

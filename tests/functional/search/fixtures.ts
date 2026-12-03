@@ -7,7 +7,17 @@ import Tag from '#models/tag'
 let sequence = 0
 
 type DomainAttributes = Partial<
-    Pick<Domain, 'url' | 'host' | 'title' | 'description' | 'isPromoted' | 'nawalaStatus'>
+    Pick<
+        Domain,
+        | 'url'
+        | 'host'
+        | 'title'
+        | 'description'
+        | 'isPromoted'
+        | 'nawalaStatus'
+        | 'titleEditedAt'
+        | 'descriptionEditedAt'
+    >
 >
 
 type PageAttributes = Pick<Page, 'url' | 'title' | 'content'>

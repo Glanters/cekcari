@@ -65,7 +65,10 @@ export default class Domain extends BaseModel {
     @column.dateTime()
     declare nawalaCheckedAt: DateTime | null
 
-    // Terisi bila pemilik mengubah deskripsi/tag sendiri; crawl berkala lalu tidak menimpanya.
+    // Terisi bila pemilik mengubah judul/deskripsi/tag sendiri; crawl berkala lalu tidak menimpanya.
+    @column.dateTime()
+    declare titleEditedAt: DateTime | null
+
     @column.dateTime()
     declare descriptionEditedAt: DateTime | null
 

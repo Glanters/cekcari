@@ -29,6 +29,7 @@ test.group('Panel domain: mengubah deskripsi dan tag', (group) => {
         const response = await panel(client)
             .put(`/api/v1/domains/${domain.id}/details`)
             .json({
+                title: domain.title,
                 description: '  Situs resmi dengan layanan 24 jam.  ',
                 tags: ['Togel Online', 'slot', 'togel online'],
             })
@@ -38,7 +39,7 @@ test.group('Panel domain: mengubah deskripsi dan tag', (group) => {
         response.assertStatus(200)
         response.assertBodyContains({
             success: true,
-            message: 'Deskripsi dan tag disimpan',
+            message: 'Judul, deskripsi, dan tag disimpan',
             data: {
                 description: 'Situs resmi dengan layanan 24 jam.',
                 tags: ['togel online', 'slot'],
@@ -57,7 +58,7 @@ test.group('Panel domain: mengubah deskripsi dan tag', (group) => {
 
         const response = await panel(client)
             .put(`/api/v1/domains/${domain.id}/details`)
-            .json({ description: 'Baru.', tags: [] })
+            .json({ title: domain.title, description: 'Baru.', tags: [] })
             .withCsrfToken()
             .loginAs(owner)
 
@@ -68,7 +69,7 @@ test.group('Panel domain: mengubah deskripsi dan tag', (group) => {
 
     test('superadmin boleh mengubah link member, member lain tidak', async ({ client }) => {
         const domain = await createDomain()
-        const payload = { description: 'Diubah.', tags: ['resmi'] }
+        const payload = { title: domain.title, description: 'Diubah.', tags: ['resmi'] }
 
         const stranger = await panel(client)
             .put(`/api/v1/domains/${domain.id}/details`)
@@ -92,7 +93,7 @@ test.group('Panel domain: mengubah deskripsi dan tag', (group) => {
 
         const badTag = await panel(client)
             .put(`/api/v1/domains/${domain.id}/details`)
-            .json({ description: 'Ok.', tags: ['<script>'] })
+            .json({ title: domain.title, description: 'Ok.', tags: ['<script>'] })
             .withCsrfToken()
             .loginAs(owner)
         badTag.assertStatus(422)
@@ -103,6 +104,7 @@ test.group('Panel domain: mengubah deskripsi dan tag', (group) => {
         const tooMany = await panel(client)
             .put(`/api/v1/domains/${domain.id}/details`)
             .json({
+                title: domain.title,
                 description: 'Ok.',
                 tags: Array.from({ length: 11 }, (_, index) => `tag ${index}`),
             })
@@ -126,7 +128,11 @@ test.group('Panel domain: mengubah deskripsi dan tag', (group) => {
         )
         await panel(client)
             .put(`/api/v1/domains/${domain.id}/details`)
-            .json({ description: 'Deskripsi pilihan pemilik.', tags: ['pilihan'] })
+            .json({
+                title: domain.title,
+                description: 'Deskripsi pilihan pemilik.',
+                tags: ['pilihan'],
+            })
             .withCsrfToken()
             .loginAs(owner)
         fakeRemoteSites({
@@ -188,19 +194,62 @@ test.group('Panel domain: mengubah deskripsi dan tag', (group) => {
         })
     })
 
-    test('judul hanya bisa diubah untuk link yang menolak bot', async ({ client, assert }) => {
+    test('pemilik mengubah judul link biasa dan crawl ulang tidak menimpanya', async ({
+        client,
+        assert,
+    }) => {
         const owner = await createUser()
-        const domain = await createDomain({ title: 'Judul dari situs', crawlStatus: 'done' }, owner)
+        const domain = await createDomain(
+            {
+                url: 'https://tokoku.test',
+                host: 'tokoku.test',
+                title: 'Judul dari situs',
+                crawlStatus: 'done',
+            },
+            owner
+        )
 
         const response = await panel(client)
             .put(`/api/v1/domains/${domain.id}/details`)
-            .json({ title: 'Judul buatan sendiri', description: 'Deskripsi.', tags: [] })
+            .json({ title: '  Tokoku Resmi  ', description: 'Deskripsi situs.', tags: [] })
+            .withCsrfToken()
+            .loginAs(owner)
+
+        response.assertStatus(200)
+        response.assertBodyContains({
+            data: { title: 'Tokoku Resmi', is_title_edited: true, is_description_edited: false },
+        })
+
+        fakeRemoteSites({
+            'https://tokoku.test/robots.txt': { status: 404 },
+            'https://tokoku.test/favicon.ico': { status: 404 },
+            'https://tokoku.test/*': htmlPage(
+                '<title>Judul Baru dari Situs</title><meta name="description" content="Dari situs.">' +
+                    '<body>Isi</body>'
+            ),
+        })
+        const job = await app.container.make(CrawlDomainJob)
+        await job.handle({ domainId: domain.id })
+
+        await domain.refresh()
+        assert.equal(domain.title, 'Tokoku Resmi')
+        assert.equal(domain.description, 'Dari situs.')
+    })
+
+    test('judul tidak boleh dikosongkan', async ({ client, assert }) => {
+        const owner = await createUser()
+        const domain = await createDomain({ title: 'Judul dari situs' }, owner)
+
+        const response = await panel(client)
+            .put(`/api/v1/domains/${domain.id}/details`)
+            .json({ title: '   ', description: 'Deskripsi.', tags: [] })
             .withCsrfToken()
             .loginAs(owner)
 
         response.assertStatus(422)
         await domain.refresh()
         assert.equal(domain.title, 'Judul dari situs')
+        assert.isNull(domain.titleEditedAt)
     })
 
     test('crawl ulang tetap memperbarui tag otomatis bila pemilik hanya mengubah deskripsi', async ({
@@ -214,7 +263,7 @@ test.group('Panel domain: mengubah deskripsi dan tag', (group) => {
         )
         await panel(client)
             .put(`/api/v1/domains/${domain.id}/details`)
-            .json({ description: 'Deskripsi pilihan pemilik.', tags: [] })
+            .json({ title: domain.title, description: 'Deskripsi pilihan pemilik.', tags: [] })
             .withCsrfToken()
             .loginAs(owner)
         fakeRemoteSites({

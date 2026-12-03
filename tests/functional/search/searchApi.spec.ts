@@ -1,6 +1,7 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
+import { DateTime } from 'luxon'
 import { search } from '#tests/helpers'
 import { HIGHLIGHT_END, HIGHLIGHT_START } from '#services/SearchService'
 import {
@@ -353,6 +354,65 @@ test.group('API pencarian', (group) => {
         )
         await original.refresh()
         assert.equal(original.title, mirror.title)
+    })
+
+    test('judul dan deskripsi isian pemilik tampil apa adanya meski sama dengan situs lain', async ({
+        client,
+        assert,
+    }) => {
+        const mirror = { title: 'DEPOBOS LINK RESMI', description: 'DEPOBOS situs resmi.' }
+        await createDomain({ ...mirror, host: 'depobos90.com', url: 'https://depobos90.com' })
+        await createDomain({
+            ...mirror,
+            host: 'depobos45.com',
+            url: 'https://depobos45.com',
+            titleEditedAt: DateTime.now(),
+            descriptionEditedAt: DateTime.now(),
+        })
+
+        const response = await search(client).get('/api/v1/search-results?q=depobos')
+        response.assertStatus(200)
+
+        const plain = (text: string) =>
+            text.replaceAll(HIGHLIGHT_START, '').replaceAll(HIGHLIGHT_END, '')
+        const items = response.body().data.items as (ResultItem & { title: string })[]
+        const edited = items.find((item) => item.host === 'depobos45.com')!
+        assert.equal(plain(edited.title), mirror.title)
+        assert.equal(plain(edited.description), mirror.description)
+    })
+
+    test('halaman terkait yang isinya kembar tidak diulang di hasil lain', async ({
+        client,
+        assert,
+    }) => {
+        const content = 'Selamat datang di LINETOGEL bandar togel terbaik.'
+        const first = await createDomain({
+            title: 'LINETOGEL',
+            host: 'linetogel1.com',
+            url: 'https://linetogel1.com',
+        })
+        const second = await createDomain({
+            title: 'LINETOGEL',
+            host: 'linetogel2.com',
+            url: 'https://linetogel2.com',
+        })
+
+        for (const domain of [first, second]) {
+            for (const path of ['register', 'referral', 'news/522']) {
+                await createPage(domain, {
+                    url: `${domain.url}/${path}`,
+                    title: 'LINETOGEL - Situs Toto',
+                    content,
+                })
+            }
+        }
+
+        const response = await search(client).get('/api/v1/search-results?q=linetogel')
+        response.assertStatus(200)
+
+        const items = response.body().data.items as ResultItem[]
+        const pageCounts = items.map((item) => item.related_pages.length)
+        assert.sameMembers(pageCounts, [1, 0])
     })
 
     test('mengirim penanda sorotan dan bentuk pagination standar', async ({ client }) => {

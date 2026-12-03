@@ -7,7 +7,7 @@ import { success } from '#support/apiResponse'
 import { domainDetailsValidator } from '#validators/domainValidator'
 
 /**
- * Deskripsi dan tag yang tampil di CekCari, diubah oleh pemilik link atau superadmin.
+ * Judul, deskripsi, dan tag yang tampil di CekCari, diubah oleh pemilik link atau superadmin.
  */
 @inject()
 export default class DomainDetailsController {
@@ -25,7 +25,7 @@ export default class DomainDetailsController {
 
         return success(
             ctx,
-            'Deskripsi dan tag disimpan',
+            'Judul, deskripsi, dan tag disimpan',
             await presentPanelDomainById(domain.id, editor)
         )
     }

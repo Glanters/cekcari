@@ -144,12 +144,11 @@ export const updateDomainValidator = vine.withMetaData<LinkRuleMeta>().create({
 updateDomainValidator.messagesProvider = localizedMessages(DOMAIN_FIELD_NAMES)
 
 /**
- * Deskripsi dan tag isian pemilik. Deskripsi boleh dikosongkan; tag dibatasi sama seperti tag
- * otomatis dari situs agar daftar tag tetap rapi.
+ * Judul, deskripsi, dan tag isian pemilik. Judul wajib diisi; deskripsi boleh dikosongkan; tag
+ * dibatasi sama seperti tag otomatis dari situs agar daftar tag tetap rapi.
  */
 export const domainDetailsValidator = vine.create({
-    // Hanya diterima untuk link yang menolak pembaca otomatis; selain itu judul selalu dari situsnya.
-    title: vine.string().trim().minLength(1).maxLength(MAX_TITLE_LENGTH).optional(),
+    title: vine.string().trim().minLength(1).maxLength(MAX_TITLE_LENGTH),
     description: vine.string().trim().maxLength(MAX_DESCRIPTION_LENGTH),
     tags: vine
         .array(vine.string().trim().minLength(1).maxLength(MAX_TAG_LENGTH).regex(TAG_PATTERN))

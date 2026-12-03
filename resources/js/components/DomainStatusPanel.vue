@@ -92,7 +92,7 @@ async function requestCrawl() {
 
         <p v-if="domain.crawl_status === 'bot_blocked'" class="mt-2 rounded-2xl bg-warning-50 p-3 text-sm text-warning-700">
             Situs ini memakai proteksi anti-bot, jadi isinya tidak bisa dibaca otomatis. Link tetap terdaftar dan bisa
-            dicari. Isi judul, deskripsi, dan tag sendiri di kolom Deskripsi dan tag.
+            dicari. Isi judul, deskripsi, dan tag sendiri di kolom Judul, deskripsi, dan tag.
         </p>
         <div v-else-if="domain.crawl_status === 'redirected'" class="mt-2 rounded-2xl bg-warning-50 p-3 text-sm text-warning-700">
             <p>
@@ -109,7 +109,7 @@ async function requestCrawl() {
             Situs tidak dapat dibaca. Pastikan situs aktif dan tidak memblokir bot, lalu perbarui lagi.
         </p>
         <p v-else class="mt-2 text-sm text-ink-500">
-            Data situs diperbarui otomatis setiap minggu. Deskripsi dan tag yang Anda atur sendiri tidak ditimpa.
+            Data situs diperbarui otomatis setiap minggu. Judul, deskripsi, dan tag yang Anda atur sendiri tidak ditimpa.
         </p>
 
         <AppButton

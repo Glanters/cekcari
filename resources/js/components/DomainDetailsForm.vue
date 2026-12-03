@@ -25,8 +25,6 @@ const title = ref('');
 const description = ref('');
 const tags = ref([]);
 
-// Judul biasanya diambil dari situs; hanya link yang menolak pembaca otomatis yang judulnya diisi pemilik.
-const isTitleEditable = computed(() => props.domain.crawl_status === 'bot_blocked');
 const errors = ref({});
 const isSaving = ref(false);
 
@@ -44,18 +42,26 @@ watch(
 
 const isChanged = computed(
     () =>
-        (isTitleEditable.value && title.value.trim() !== (props.domain.title ?? '')) ||
+        title.value.trim() !== (props.domain.title ?? '') ||
         description.value.trim() !== (props.domain.description ?? '') ||
         tags.value.join('\n') !== props.domain.tags.join('\n'),
 );
 
 const editedNote = computed(() => {
     const editedParts = [
-        props.domain.is_description_edited ? 'Deskripsi' : null,
+        props.domain.is_title_edited ? 'judul' : null,
+        props.domain.is_description_edited ? 'deskripsi' : null,
         props.domain.is_tags_edited ? 'tag' : null,
     ].filter(Boolean);
 
-    return editedParts.length ? `${editedParts.join(' dan ')} sudah Anda atur sendiri, tidak ditimpa saat data situs dibaca ulang.` : '';
+    if (editedParts.length === 0) {
+        return '';
+    }
+
+    const list =
+        editedParts.length === 1 ? editedParts[0] : `${editedParts.slice(0, -1).join(', ')} dan ${editedParts.at(-1)}`;
+
+    return `${list.charAt(0).toUpperCase()}${list.slice(1)} sudah Anda atur sendiri, tidak ditimpa saat data situs dibaca ulang.`;
 });
 
 async function save() {
@@ -64,7 +70,7 @@ async function save() {
 
     try {
         const response = await http.put(`/domains/${props.domain.id}/details`, {
-            title: isTitleEditable.value ? title.value.trim() : undefined,
+            title: title.value.trim(),
             description: description.value.trim(),
             tags: tags.value,
         });
@@ -74,7 +80,7 @@ async function save() {
         errors.value = getFieldErrors(error);
 
         if (error.response?.status !== 422) {
-            toast.error('Deskripsi dan tag gagal disimpan', getErrorMessage(error));
+            toast.error('Judul, deskripsi, dan tag gagal disimpan', getErrorMessage(error));
         }
     } finally {
         isSaving.value = false;
@@ -94,17 +100,16 @@ async function save() {
                 <PenLine class="size-4" aria-hidden="true" />
             </span>
             <div>
-                <h2 id="details-heading" class="font-display text-lg font-semibold text-ink-900">Deskripsi dan tag</h2>
+                <h2 id="details-heading" class="font-display text-lg font-semibold text-ink-900">Judul, deskripsi, dan tag</h2>
                 <p class="mt-1 text-sm text-ink-500">
-                    Deskripsi tampil di bawah judul pada hasil pencarian. Tag tidak ditampilkan, tetapi membantu link ini
-                    ditemukan lewat kata tersebut.
+                    Judul dan deskripsi tampil di hasil pencarian persis seperti yang Anda tulis. Tag tidak ditampilkan,
+                    tetapi membantu link ini ditemukan lewat kata tersebut.
                 </p>
             </div>
         </div>
 
         <div class="mt-5 flex flex-col gap-5">
             <AppInput
-                v-if="isTitleEditable"
                 v-model="title"
                 field-id="details-title"
                 label="Judul"

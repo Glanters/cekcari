@@ -2,6 +2,7 @@ import db from '@adonisjs/lucid/services/db'
 import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import Domain from '#models/domain'
 import SpellingCorrector from '#services/SpellingCorrector'
+import { type RelatedPage, distinctRelatedPages } from '#support/relatedPages'
 import { variantDescription, variantTitle } from '#support/resultTextVariants'
 
 // Penanda sorotan sengaja bukan tag HTML agar frontend tidak perlu merender HTML mentah.
@@ -23,11 +24,13 @@ const FUZZY_MAX_RESULTS = 30
 const FUZZY_MAX_WORDS = 6
 const FUZZY_MIN_WORD_LENGTH = 3
 const MAX_RELATED_PAGES = 3
+// Kandidat lebih banyak dari yang ditampilkan, karena halaman yang isinya kembar dengan hasil lain dilewati.
+const RELATED_PAGE_CANDIDATES = 8
 const HEADLINE_OPTIONS = `StartSel=${HIGHLIGHT_START}, StopSel=${HIGHLIGHT_END}`
 
 type DomainQuery = ModelQueryBuilderContract<typeof Domain, Domain>
 
-export type RelatedPage = { url: string; title: string | null; snippet: string }
+export type { RelatedPage } from '#support/relatedPages'
 
 export type SearchHit = {
     domain: Domain
@@ -303,7 +306,7 @@ export default class SearchService {
         const relatedPageRows: RelatedPageRow[] = await db
             .query()
             .from(rankedPages.as('ranked_pages'))
-            .where('position', '<=', MAX_RELATED_PAGES)
+            .where('position', '<=', RELATED_PAGE_CANDIDATES)
             .orderBy('position')
             .select('domain_id', 'url', 'title', 'snippet')
 
@@ -317,6 +320,11 @@ export default class SearchService {
             ])
         }
 
+        const distinctPages = distinctRelatedPages(
+            domains.map((domain) => relatedPages.get(Number(domain.id)) ?? []),
+            MAX_RELATED_PAGES
+        )
+
         return domains.map((domain, index) => {
             const headline = headlines.get(Number(domain.id))
 
@@ -325,7 +333,7 @@ export default class SearchService {
                 titleHighlight: headline?.title_highlight ?? displayTexts[index].title,
                 descriptionHighlight:
                     headline?.description_highlight ?? displayTexts[index].description,
-                relatedPages: relatedPages.get(Number(domain.id)) ?? [],
+                relatedPages: distinctPages[index],
             }
         })
     }
@@ -391,9 +399,15 @@ export default class SearchService {
 
             return {
                 id: Number(domain.id),
-                title: titleRank > 0 ? variantTitle(source, titleRank) : domain.title,
+                // Teks yang ditulis pemilik sendiri selalu tampil apa adanya.
+                title:
+                    titleRank > 0 && domain.titleEditedAt === null
+                        ? variantTitle(source, titleRank)
+                        : domain.title,
                 description:
-                    descriptionRank > 0 && source.description.trim().length > 0
+                    descriptionRank > 0 &&
+                    domain.descriptionEditedAt === null &&
+                    source.description.trim().length > 0
                         ? variantDescription(source, descriptionRank)
                         : domain.description,
             }

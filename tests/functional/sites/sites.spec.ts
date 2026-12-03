@@ -228,7 +228,7 @@ test.group('Situs: member hanya mengelola link di situs miliknya', (group) => {
 
         const edited = await panel(client)
             .put(`/api/v1/domains/${created.body().data.id}/details`)
-            .json({ description: 'Diubah rekan.', tags: [] })
+            .json({ title: 'Indrabet', description: 'Diubah rekan.', tags: [] })
             .withCsrfToken()
             .loginAs(colleague)
         edited.assertStatus(200)
