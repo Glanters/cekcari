@@ -187,7 +187,7 @@ const isOtherMembersSite = computed(() => domain.value !== null && domain.value.
                 <div class="flex flex-col gap-6 lg:col-span-2">
                     <section aria-labelledby="preview-heading">
                         <h2 id="preview-heading" class="text-xs font-medium tracking-wider text-ink-400 uppercase">
-                            Tampilan di hasil pencarian CekCari
+                            Tampilan di hasil pencarian carikan.id
                         </h2>
                         <div class="mt-3 rounded-3xl border border-ink-200/70 bg-surface px-6 shadow-card sm:px-8">
                             <ResultCard :result="{ ...domain, related_pages: [] }" :markers="NO_HIGHLIGHT_MARKERS" />

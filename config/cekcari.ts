@@ -1,7 +1,7 @@
 import env from '#start/env'
 
 /**
- * Pengaturan khusus CekCari. Nilai rahasia tetap hanya dibaca dari .env.
+ * Pengaturan khusus carikan.id. Nilai rahasia tetap hanya dibaca dari .env.
  */
 const searchDomain = env.get('SEARCH_DOMAIN').trim().toLowerCase()
 // Domain pencarian tambahan (dipisah koma): menampilkan pencarian yang sama dengan domain utama.
@@ -19,11 +19,11 @@ export const domains = {
 }
 
 export const seo = {
-    siteName: 'CekCari',
+    siteName: 'carikan.id',
     searchUrl: env.get('SEARCH_URL').replace(/\/+$/, ''),
-    defaultTitle: 'CekCari — Mesin Pencari Situs dan Halaman Web Indonesia',
+    defaultTitle: 'carikan.id — Mesin Pencari Situs dan Halaman Web Indonesia',
     defaultDescription:
-        'Cari situs dan halaman web Indonesia dengan cepat di CekCari. Ketik kata kunci, temukan situs yang relevan beserta halaman-halaman di dalamnya.',
+        'Cari situs dan halaman web Indonesia dengan cepat di carikan.id. Ketik kata kunci, temukan situs yang relevan beserta halaman-halaman di dalamnya.',
     imagePath: '/images/brand/cekcari-logo-512.png',
     googleSiteVerification: env.get('GOOGLE_SITE_VERIFICATION') ?? '',
     isIndexingAllowed: env.get('SEO_ALLOW_INDEXING') ?? true,

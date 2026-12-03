@@ -258,7 +258,7 @@ function applyDomainUpdate(updatedDomain) {
 
 async function handleBatchFinished({ addedCount, totalCount }) {
     if (addedCount === totalCount) {
-        toast.success(`${addedCount} link ditambahkan`, 'Semua sudah tampil di pencarian CekCari.');
+        toast.success(`${addedCount} link ditambahkan`, 'Semua sudah tampil di pencarian carikan.id.');
     } else if (addedCount > 0) {
         toast.info(`${addedCount} dari ${totalCount} link ditambahkan`, 'Lihat alasan link yang gagal di daftar hasil.');
     } else {
@@ -305,7 +305,7 @@ onMounted(() => loadDomains(1));
                 <p class="mt-2 text-ink-400">
                     <template v-if="hasLoadedOnce && !errorMessage">
                         <span class="font-mono text-brand-300">{{ registeredCount }}</span>
-                        link terdaftar di CekCari.
+                        link terdaftar di carikan.id.
                     </template>
                     Tambahkan satu atau beberapa link sekaligus.
                 </p>
@@ -446,7 +446,7 @@ onMounted(() => loadDomains(1));
                 <EmptyState
                     :icon="Globe"
                     title="Belum ada domain"
-                    description="Tulis alamat situs Anda di kolom di atas, misalnya psms.com. Situs langsung tampil di pencarian CekCari."
+                    description="Tulis alamat situs Anda di kolom di atas, misalnya psms.com. Situs langsung tampil di pencarian carikan.id."
                 />
             </div>
 

@@ -37,7 +37,7 @@ async function installNow() {
 const ANDROID_STEPS = [
     {
         icon: Search,
-        title: 'Buka CekCari di Google Chrome',
+        title: 'Buka carikan.id di Google Chrome',
         detail: `Ketik ${siteAddress} di kolom alamat Chrome.`,
     },
     {
@@ -53,14 +53,14 @@ const ANDROID_STEPS = [
     {
         icon: CircleCheck,
         title: 'Ketuk “Instal” untuk mengonfirmasi',
-        detail: 'Ikon CekCari muncul di layar utama dan di daftar aplikasi.',
+        detail: 'Ikon carikan.id muncul di layar utama dan di daftar aplikasi.',
     },
 ];
 
 const IPHONE_STEPS = [
     {
         icon: Search,
-        title: 'Buka CekCari di Safari',
+        title: 'Buka carikan.id di Safari',
         detail: `Ketik ${siteAddress} di kolom alamat Safari.`,
     },
     {
@@ -76,14 +76,14 @@ const IPHONE_STEPS = [
     {
         icon: CircleCheck,
         title: 'Ketuk “Tambah” di pojok kanan atas',
-        detail: 'Ikon CekCari muncul di layar utama, siap dibuka seperti aplikasi lain.',
+        detail: 'Ikon carikan.id muncul di layar utama, siap dibuka seperti aplikasi lain.',
     },
 ];
 
 const QUESTIONS = [
     {
         question: 'Perlu unduh dari Play Store atau App Store?',
-        answer: 'Tidak. CekCari dipasang langsung dari browser, ukurannya kecil, dan selalu versi terbaru.',
+        answer: 'Tidak. carikan.id dipasang langsung dari browser, ukurannya kecil, dan selalu versi terbaru.',
     },
     {
         question: 'Pilihan “Instal aplikasi” atau “Tambah ke Layar Utama” tidak muncul?',
@@ -92,7 +92,7 @@ const QUESTIONS = [
     },
     {
         question: 'Bagaimana cara menghapusnya?',
-        answer: 'Tekan lama ikon CekCari di layar utama, lalu pilih Hapus atau Uninstal, sama seperti aplikasi lain.',
+        answer: 'Tekan lama ikon carikan.id di layar utama, lalu pilih Hapus atau Uninstal, sama seperti aplikasi lain.',
     },
 ];
 
@@ -107,10 +107,10 @@ const TAB_TRIGGER_CLASSES =
             <div class="mx-auto max-w-2xl px-4 pt-5 pb-10 sm:px-6 sm:pt-8 sm:pb-14">
                 <AppLogo tone="light" />
                 <h1 class="mt-10 font-display text-3xl leading-tight font-semibold tracking-tight text-ink-50 sm:text-4xl">
-                    Pasang CekCari di ponsel Anda
+                    Pasang carikan.id di ponsel Anda
                 </h1>
                 <p class="mt-3 max-w-xl text-base leading-relaxed text-ink-300">
-                    Buka CekCari langsung dari layar utama, seperti aplikasi biasa. Tanpa Play Store atau App Store,
+                    Buka carikan.id langsung dari layar utama, seperti aplikasi biasa. Tanpa Play Store atau App Store,
                     cukup beberapa ketukan.
                 </p>
             </div>
@@ -124,7 +124,7 @@ const TAB_TRIGGER_CLASSES =
                 role="status"
             >
                 <CircleCheck class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-                CekCari sudah terpasang dan sedang Anda buka sebagai aplikasi.
+                carikan.id sudah terpasang dan sedang Anda buka sebagai aplikasi.
             </p>
 
             <TabsRoot v-model="platform">
@@ -211,7 +211,7 @@ const TAB_TRIGGER_CLASSES =
                 class="mt-12 inline-flex items-center gap-2 text-sm font-medium text-brand-700 underline-offset-4 hover:underline"
             >
                 <Search class="size-4" aria-hidden="true" />
-                Mulai mencari di CekCari
+                Mulai mencari di carikan.id
             </RouterLink>
         </main>
     </div>

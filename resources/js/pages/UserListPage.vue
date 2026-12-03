@@ -352,7 +352,7 @@ onMounted(() => loadUsers(1));
                 <h1 id="users-heading" class="font-display text-3xl font-semibold tracking-tight text-ink-50 sm:text-4xl">Pengguna</h1>
                 <p class="mt-2 max-w-2xl text-ink-400">
                     Akun dibuat otomatis saat seseorang masuk pertama kali lewat Account Center. Aktifkan akun yang Anda kenal
-                    agar pemiliknya bisa mengelola link di CekCari.
+                    agar pemiliknya bisa mengelola link di carikan.id.
                 </p>
                 <button
                     v-if="pendingCount > 0"

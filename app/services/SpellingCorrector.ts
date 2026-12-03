@@ -11,7 +11,7 @@ const CORRECTION_TIMEOUT_MS = 2000
 const QUERY_CANCELED_CODE = '57014'
 
 /**
- * Kosakata = semua kata yang benar-benar ada di CekCari: judul, alamat, dan deskripsi situs yang
+ * Kosakata = semua kata yang benar-benar ada di carikan.id: judul, alamat, dan deskripsi situs yang
  * masih terdaftar, serta tag-nya. Koreksi tidak pernah menyarankan kata yang tidak ada di situs mana pun.
  */
 const VOCABULARY_SQL = `

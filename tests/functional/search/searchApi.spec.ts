@@ -200,7 +200,7 @@ test.group('API pencarian', (group) => {
         const response = await search(client).get('/api/v1/search-results?q=tokopedya')
 
         response.assertStatus(200)
-        // Salah ketik dikoreksi ke kata yang ada di CekCari; nama mirip hanya jalan terakhir.
+        // Salah ketik dikoreksi ke kata yang ada di carikan.id; nama mirip hanya jalan terakhir.
         response.assertBodyContains({
             data: {
                 corrected_query: 'tokopedia',

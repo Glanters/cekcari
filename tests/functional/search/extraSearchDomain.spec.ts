@@ -45,7 +45,7 @@ test.group('Domain pencarian tambahan', (group) => {
         response.assertStatus(200)
         const html = response.text()
         assert.include(html, `<link rel="canonical" href="${baseUrl}/">`)
-        assert.include(html, `"@type":"WebSite","name":"CekCari","url":"${baseUrl}/"`)
+        assert.include(html, `"@type":"WebSite","name":"carikan.id","url":"${baseUrl}/"`)
         assert.include(html, `<meta property="og:image" content="${baseUrl}${seo.imagePath}">`)
         assert.notInclude(html, `href="${seo.searchUrl}/"`)
     }).skip(!HAS_EXTRA_DOMAIN, SKIP_REASON)

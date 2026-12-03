@@ -101,7 +101,7 @@ const statCards = computed(() => {
     }
 
     return [
-        { label: 'Pengunjung', value: summary.value.visitors.unique, hint: 'Browser berbeda yang membuka CekCari' },
+        { label: 'Pengunjung', value: summary.value.visitors.unique, hint: 'Browser berbeda yang membuka carikan.id' },
         { label: 'Kunjungan', value: summary.value.visitors.visits, hint: 'Jumlah halaman pencarian yang dibuka' },
         ...clickCards,
     ];
@@ -148,8 +148,8 @@ onMounted(() => loadStatistics(1));
                     Statistik
                 </h1>
                 <p class="mt-2 max-w-2xl text-ink-400">
-                    <template v-if="canViewAll">Pengunjung CekCari dan klik ke setiap situs dari hasil pencarian.</template>
-                    <template v-else>Klik ke situs Anda dari hasil pencarian CekCari.</template>
+                    <template v-if="canViewAll">Pengunjung carikan.id dan klik ke setiap situs dari hasil pencarian.</template>
+                    <template v-else>Klik ke situs Anda dari hasil pencarian carikan.id.</template>
                 </p>
 
                 <div

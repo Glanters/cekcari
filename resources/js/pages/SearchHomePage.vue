@@ -22,7 +22,7 @@ function search(keyword) {
             aria-hidden="true"
         />
 
-        <h1 class="sr-only">CekCari — mesin pencari situs</h1>
+        <h1 class="sr-only">carikan.id — mesin pencari situs</h1>
 
         <div class="relative flex w-full max-w-3xl flex-col items-center">
             <div
@@ -50,7 +50,7 @@ function search(keyword) {
             class="absolute bottom-6 inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-ink-400 transition-colors hover:text-brand-300"
         >
             <Smartphone class="size-4" aria-hidden="true" />
-            Pasang CekCari di ponsel
+            Pasang carikan.id di ponsel
         </RouterLink>
         <InstallAppPrompt />
     </main>

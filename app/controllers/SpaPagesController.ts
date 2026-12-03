@@ -38,7 +38,7 @@ export default class SpaPagesController {
         )
 
         return this.render(ctx, SEARCH_ENTRY, {
-            title: keyword !== '' ? `${keyword} — Hasil pencarian CekCari` : seo.defaultTitle,
+            title: keyword !== '' ? `${keyword} — Hasil pencarian carikan.id` : seo.defaultTitle,
             description: seo.defaultDescription,
             canonical: null,
             robots: 'noindex, follow',
@@ -46,7 +46,7 @@ export default class SpaPagesController {
         })
     }
 
-    // Panduan memasang CekCari sebagai aplikasi di Android dan iPhone; boleh diindeks agar mudah ditemukan.
+    // Panduan memasang carikan.id sebagai aplikasi di Android dan iPhone; boleh diindeks agar mudah ditemukan.
     async installGuide(ctx: HttpContext) {
         return this.render(ctx, SEARCH_ENTRY, {
             title: `Cara pasang aplikasi ${seo.siteName} di Android dan iPhone`,
@@ -62,7 +62,7 @@ export default class SpaPagesController {
         ctx.response.status(404)
 
         return this.render(ctx, SEARCH_ENTRY, {
-            title: 'Halaman tidak ditemukan — CekCari',
+            title: 'Halaman tidak ditemukan — carikan.id',
             description: seo.defaultDescription,
             canonical: null,
             robots: 'noindex, follow',
@@ -104,7 +104,7 @@ export default class SpaPagesController {
     }
 }
 
-// Data terstruktur agar Google mengenali nama situs "CekCari" beserta logonya.
+// Data terstruktur agar Google mengenali nama situs "carikan.id" beserta logonya.
 function siteStructuredData(baseUrl: string): string {
     const homeUrl = `${baseUrl}/`
 

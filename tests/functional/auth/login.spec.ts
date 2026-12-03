@@ -64,7 +64,7 @@ test.group('Login: Account Center, aktivasi, dan 2FA', (group) => {
         response.assertBodyContains({
             success: false,
             message:
-                'Akun Anda belum diaktifkan. Minta superadmin CekCari mengaktifkan akun ini, lalu masuk lagi.',
+                'Akun Anda belum diaktifkan. Minta superadmin carikan.id mengaktifkan akun ini, lalu masuk lagi.',
         })
         assert.isTrue(browser.isGuest)
 

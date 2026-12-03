@@ -97,7 +97,7 @@ export async function allowsUser(user: User, ip: string): Promise<boolean> {
 }
 
 export function rejectionMessage(ip: string): string {
-    return `Akses panel hanya diizinkan dari jaringan yang terdaftar. IP Anda (${ip}) tidak ada di whitelist. Hubungi superadmin CekCari.`
+    return `Akses panel hanya diizinkan dari jaringan yang terdaftar. IP Anda (${ip}) tidak ada di whitelist. Hubungi superadmin carikan.id.`
 }
 
 export async function setIpWhitelistEnabled(isEnabled: boolean, changedBy: User): Promise<void> {

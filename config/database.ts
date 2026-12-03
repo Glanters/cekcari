@@ -2,7 +2,7 @@ import env from '#start/env'
 import pg from 'pg'
 import { defineConfig } from '@adonisjs/lucid'
 
-// Kolom id memakai bigint; driver pg mengembalikannya sebagai teks. Nilai id CekCari jauh di bawah
+// Kolom id memakai bigint; driver pg mengembalikannya sebagai teks. Nilai id carikan.id jauh di bawah
 // batas angka aman JavaScript (2^53), jadi dibaca sebagai angka agar JSON dan perbandingan konsisten.
 const BIGINT_OID = 20
 pg.types.setTypeParser(BIGINT_OID, (value) => Number.parseInt(value, 10))

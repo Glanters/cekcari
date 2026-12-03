@@ -1,6 +1,6 @@
 /**
  * Account Center hanya membuktikan "email + password ini sah". Akun lokal, aktivasi, peran,
- * dan 2FA tetap diputuskan oleh CekCari.
+ * dan 2FA tetap diputuskan oleh carikan.id.
  */
 export type AuthenticatedIdentity = {
     // Selalu huruf kecil: kunci penghubung ke tabel users.

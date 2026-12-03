@@ -33,7 +33,7 @@ const fieldLabel = computed(() => (isUsingRecoveryCode.value ? 'Recovery code' :
 const fieldHint = computed(() =>
     isUsingRecoveryCode.value
         ? 'Salah satu kode cadangan yang Anda simpan saat memasang 2FA. Tiap kode hanya berlaku sekali.'
-        : 'Buka Google Authenticator atau Authy, lalu ketik kode untuk CekCari.',
+        : 'Buka Google Authenticator atau Authy, lalu ketik kode untuk carikan.id.',
 );
 
 function toggleRecoveryCode() {

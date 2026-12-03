@@ -1,5 +1,5 @@
 <script setup>
-import { APP_ADDRESS, APP_NAME } from '@/lib/brand';
+import { APP_NAME, APP_TAGLINE } from '@/lib/brand';
 
 defineProps({
     size: { type: String, default: 'md', validator: (value) => ['md', 'lg'].includes(value) },
@@ -10,10 +10,9 @@ defineProps({
 });
 
 const appName = APP_NAME;
-// Alamat dibagi jadi huruf supaya bisa direntangkan selebar nama merek, seperti pelat nama berukir.
-const addressName = APP_ADDRESS.slice(0, APP_ADDRESS.indexOf('.'));
-const addressLetters = [...addressName];
-const addressSuffix = [...APP_ADDRESS.slice(addressName.length)];
+// Akhiran domain (.id) diberi warna emas agar nama terbaca sebagai alamat yang bisa diketik.
+const nameStem = APP_NAME.slice(0, APP_NAME.indexOf('.'));
+const nameSuffix = APP_NAME.slice(nameStem.length);
 </script>
 
 <template>
@@ -21,9 +20,9 @@ const addressSuffix = [...APP_ADDRESS.slice(addressName.length)];
         to="/"
         class="group inline-flex items-center rounded-xl"
         :class="size === 'lg' ? 'gap-4 sm:gap-5' : 'gap-2.5'"
-        :aria-label="`${appName} (${APP_ADDRESS}) — halaman utama`"
+        :aria-label="`${appName} — halaman utama`"
     >
-        <!-- Logo resmi CekCari; teks alternatif kosong karena nama aplikasi sudah ada di aria-label tautan. -->
+        <!-- Logo resmi; teks alternatif kosong karena nama aplikasi sudah ada di aria-label tautan. -->
         <img
             src="/images/brand/cekcari-logo-128.png"
             srcset="/images/brand/cekcari-logo-128.png 1x, /images/brand/cekcari-logo-256.png 2x"
@@ -31,34 +30,29 @@ const addressSuffix = [...APP_ADDRESS.slice(addressName.length)];
             height="128"
             alt=""
             class="shrink-0 drop-shadow-lg transition-transform duration-300 motion-safe:group-hover:scale-105"
-            :class="[size === 'lg' ? 'size-16 sm:size-20 lg:size-24' : 'size-10', { 'max-sm:size-12': isMarkOnlyOnMobile }]"
+            :class="[size === 'lg' ? 'size-16 sm:size-20 lg:size-24' : 'size-11', { 'max-sm:size-12': isMarkOnlyOnMobile }]"
         />
 
-        <!-- Nama merek dengan alamat di bawahnya, direntangkan tepat selebar nama merek. -->
+        <!-- Nama merek dengan keterangan di bawahnya. -->
         <span class="inline-flex flex-col" :class="{ 'max-sm:sr-only': isMarkOnlyOnMobile }" aria-hidden="true">
             <span
                 class="font-display leading-none font-semibold tracking-tight"
                 :class="[
-                    size === 'lg' ? 'text-5xl sm:text-6xl' : 'text-xl',
+                    size === 'lg' ? 'text-5xl sm:text-6xl' : 'text-2xl',
                     tone === 'light' ? 'text-ink-50' : 'text-ink-900',
                 ]"
             >
-                Cek<span :class="tone === 'light' ? 'text-brand-300' : 'text-brand-600'">Cari</span>
+                {{ nameStem }}<span :class="tone === 'light' ? 'text-brand-300' : 'text-brand-600'">{{ nameSuffix }}</span>
             </span>
+            <!-- Keterangan rata kiri dengan huruf isi, sedikit lebih sempit dari nama merek agar nama tetap jadi pusat. -->
             <span
-                class="flex justify-between font-mono leading-none lowercase"
+                class="leading-none tracking-wide whitespace-nowrap"
                 :class="[
-                    size === 'lg' ? 'mt-2.5 text-sm sm:mt-3 sm:text-base' : 'mt-1 text-xs',
-                    tone === 'light' ? 'text-ink-400' : 'text-ink-500',
+                    size === 'lg' ? 'mt-3 pl-0.5 text-base sm:mt-4 sm:text-lg' : 'mt-1.5 pl-px text-xs',
+                    tone === 'light' ? 'text-ink-300' : 'text-ink-500',
                 ]"
             >
-                <span v-for="(letter, index) in addressLetters" :key="`name-${index}`">{{ letter }}</span>
-                <span
-                    v-for="(letter, index) in addressSuffix"
-                    :key="`suffix-${index}`"
-                    :class="tone === 'light' ? 'text-brand-400' : 'text-brand-600'"
-                    >{{ letter }}</span
-                >
+                {{ APP_TAGLINE }}
             </span>
         </span>
     </RouterLink>

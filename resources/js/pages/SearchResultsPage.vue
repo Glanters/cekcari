@@ -106,7 +106,7 @@ watch(
             <div class="relative isolate bg-hero">
                 <div class="pointer-events-none absolute inset-0 -z-10 bg-grid-fade" aria-hidden="true" />
                 <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-8 sm:px-6 sm:py-4">
-                    <div class="shrink-0 lg:w-40">
+                    <div class="shrink-0 lg:w-52">
                         <AppLogo tone="light" is-mark-only-on-mobile />
                     </div>
                     <div class="min-w-0 flex-1 sm:max-w-2xl">
@@ -118,7 +118,7 @@ watch(
         </header>
 
         <!-- Kolom hasil sejajar dengan kolom pencarian di layar lebar (lebar logo + jarak). -->
-        <main class="mx-auto max-w-6xl px-4 pt-5 pb-24 sm:px-6 sm:pt-6 lg:pl-54">
+        <main class="mx-auto max-w-6xl px-4 pt-5 pb-24 sm:px-6 sm:pt-6 lg:pl-66">
             <div class="max-w-2xl">
                 <h1 class="sr-only">Hasil pencarian untuk “{{ keyword }}”</h1>
 

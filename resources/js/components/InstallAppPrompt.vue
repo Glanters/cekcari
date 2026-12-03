@@ -64,19 +64,19 @@ async function install() {
         <aside
             v-if="hintKind"
             class="bottom-safe fixed inset-x-4 z-30 mx-auto flex max-w-md items-center gap-3 rounded-3xl border border-white/10 bg-ink-900/95 p-3 text-sm text-ink-200 shadow-glass backdrop-blur-xl"
-            aria-label="Pasang aplikasi CekCari"
+            aria-label="Pasang aplikasi carikan.id"
         >
             <img src="/images/brand/cekcari-logo-128.png" alt="" width="128" height="128" class="size-9 shrink-0" />
 
             <p v-if="hintKind === 'prompt'" class="min-w-0 flex-1 leading-snug">
-                <span class="block font-semibold text-ink-50">Pasang CekCari</span>
+                <span class="block font-semibold text-ink-50">Pasang carikan.id</span>
                 <span class="hidden sm:inline">Buka langsung dari layar utama.</span>
                 <RouterLink :to="{ name: 'install-guide' }" class="text-brand-300 underline-offset-4 hover:underline">
                     Lihat caranya
                 </RouterLink>
             </p>
             <p v-else class="min-w-0 flex-1 leading-snug">
-                <span class="block font-semibold text-ink-50">Pasang CekCari di iPhone</span>
+                <span class="block font-semibold text-ink-50">Pasang carikan.id di iPhone</span>
                 Ketuk
                 <Share class="inline size-4 -translate-y-0.5 text-brand-300" aria-label="Bagikan" />
                 lalu pilih <span class="font-medium text-ink-50">“Tambah ke Layar Utama”</span>.

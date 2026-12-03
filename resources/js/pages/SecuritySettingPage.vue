@@ -66,7 +66,7 @@ onMounted(loadSettings);
             <div class="pointer-events-none absolute inset-0 -z-10 bg-grid-fade" aria-hidden="true" />
             <div class="mx-auto max-w-6xl px-4 pt-10 pb-12 sm:px-6 sm:pt-14 sm:pb-14">
                 <h1 id="security-heading" class="font-display text-3xl font-semibold tracking-tight text-ink-50 sm:text-4xl">Keamanan</h1>
-                <p class="mt-2 max-w-2xl text-ink-400">Atur cara semua pengguna masuk ke panel CekCari.</p>
+                <p class="mt-2 max-w-2xl text-ink-400">Atur cara semua pengguna masuk ke panel carikan.id.</p>
             </div>
         </section>
 
@@ -109,7 +109,7 @@ onMounted(loadSettings);
                                     </template>
                                     <template v-else>
                                         Mati. Pengguna masuk cukup dengan akun Account Center. Cocok untuk masa uji; nyalakan lagi sebelum
-                                        CekCari dipakai umum. Kunci 2FA yang sudah dipasang pengguna tetap tersimpan.
+                                        carikan.id dipakai umum. Kunci 2FA yang sudah dipasang pengguna tetap tersimpan.
                                     </template>
                                 </p>
                             </div>

@@ -1,6 +1,6 @@
 # Memasang di server (manual)
 
-CekCari di server Ubuntu 22.04/24.04 dengan PostgreSQL, Redis, PM2, dan Nginx. Semua langkah dikerjakan
+carikan.id di server Ubuntu 22.04/24.04 dengan PostgreSQL, Redis, PM2, dan Nginx. Semua langkah dikerjakan
 manual (tidak ada skrip pemasang otomatis dan tidak memakai Docker).
 
 | Domain | Isi |

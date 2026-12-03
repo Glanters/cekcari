@@ -51,7 +51,7 @@ export default class SessionsController {
         if (!user.isActive) {
             return failure(
                 ctx,
-                'Akun Anda belum diaktifkan. Minta superadmin CekCari mengaktifkan akun ini, lalu masuk lagi.',
+                'Akun Anda belum diaktifkan. Minta superadmin carikan.id mengaktifkan akun ini, lalu masuk lagi.',
                 {},
                 403
             )

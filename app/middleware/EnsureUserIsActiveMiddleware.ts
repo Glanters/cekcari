@@ -15,7 +15,7 @@ export default class EnsureUserIsActiveMiddleware {
 
             return failure(
                 ctx,
-                'Akun Anda sedang tidak aktif. Hubungi superadmin CekCari.',
+                'Akun Anda sedang tidak aktif. Hubungi superadmin carikan.id.',
                 { reason: ['account_inactive'] },
                 403
             )

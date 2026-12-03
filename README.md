@@ -1,4 +1,4 @@
-# CekCari — Search Engine Domain
+# carikan.id — Search Engine Domain
 
 Mesin pencari situs dengan dua panel yang dilayani di **dua domain terpisah** (`SEARCH_DOMAIN` dan `PANEL_DOMAIN` di `.env`):
 
@@ -69,7 +69,7 @@ Superadmin mengelompokkan link ke dalam **situs** (mis. "Indrabet") lalu membagi
 
 ## Riwayat pencarian dan statistik
 
-- **Salah ketik**: bila kata kunci tidak menemukan apa pun, kata yang salah ketik dikoreksi ke kata yang benar-benar ada di CekCari (judul, alamat, deskripsi situs yang masih terdaftar, dan tag) dan hasilnya langsung ditampilkan dengan keterangan "Menampilkan hasil untuk …" serta tautan "Cari … saja" (`persis=1`, tanpa koreksi). Bila koreksi pun tidak menemukan apa pun, ditampilkan situs dengan nama yang mirip: setiap kata kunci harus mirip dengan kata di judul atau alamat situs, dan hanya 30 situs termirip yang diambil.
+- **Salah ketik**: bila kata kunci tidak menemukan apa pun, kata yang salah ketik dikoreksi ke kata yang benar-benar ada di carikan.id (judul, alamat, deskripsi situs yang masih terdaftar, dan tag) dan hasilnya langsung ditampilkan dengan keterangan "Menampilkan hasil untuk …" serta tautan "Cari … saja" (`persis=1`, tanpa koreksi). Bila koreksi pun tidak menemukan apa pun, ditampilkan situs dengan nama yang mirip: setiap kata kunci harus mirip dengan kata di judul atau alamat situs, dan hanya 30 situs termirip yang diambil.
 - **Saran di kolom pencarian** hanya berisi riwayat pencarian pengunjung itu sendiri (maks. 10, disimpan di browsernya, bisa dihapus per entri). Tidak dikirim ke server, jadi pengunjung lain tidak pernah melihatnya.
 - **Statistik** (menu Statistik di panel, rentang hari ini / 7 hari / 30 hari / semua, jam Indonesia):
   - Superadmin: jumlah pengunjung (per browser), kunjungan (halaman yang dibuka), klik ke situs, dan klik per situs semua member.
@@ -104,7 +104,7 @@ Saat go-live di cekcari.com:
 
 Domain pencarian bisa dipasang ke layar utama ponsel dan dibuka seperti aplikasi (tanpa bilah alamat). Panel pemilik sengaja tidak dijadikan PWA.
 
-- **Android/Chrome**: muncul ajakan "Pasang CekCari" di bawah layar; tombol **Pasang** membuka dialog pemasangan asli browser.
+- **Android/Chrome**: muncul ajakan "Pasang carikan.id" di bawah layar; tombol **Pasang** membuka dialog pemasangan asli browser.
 - **iPhone/iPad (Safari)**: iOS tidak punya dialog otomatis, jadi ditampilkan petunjuk "Ketuk Bagikan lalu pilih Tambah ke Layar Utama".
 - Ajakan tidak muncul lagi selama 30 hari setelah ditutup, dan tidak pernah muncul di dalam aplikasi yang sudah terpasang.
 - **Offline**: setelah satu kali kunjungan, beranda dan tampilan aplikasi tetap terbuka tanpa internet. Hasil pencarian selalu diambil langsung dari server (tidak pernah disimpan), jadi saat offline yang tampil adalah pesan "periksa koneksi" dengan tombol muat ulang.
@@ -122,7 +122,7 @@ Catatan:
 
 Tidak ada pendaftaran atau kata sandi lokal. Alurnya:
 
-1. Pengguna mengisi email + kata sandi **Account Center** di `/masuk`. CekCari meneruskannya ke Account Center (protokol AES-256-CBC + tanda tangan, sama dengan dash CRM; dijaga test vektor dari `tests/fixtures/accountCenterPhpVectors.json`). Jawaban yang tidak dikenali selalu ditolak.
+1. Pengguna mengisi email + kata sandi **Account Center** di `/masuk`. carikan.id meneruskannya ke Account Center (protokol AES-256-CBC + tanda tangan, sama dengan dash CRM; dijaga test vektor dari `tests/fixtures/accountCenterPhpVectors.json`). Jawaban yang tidak dikenali selalu ditolak.
 2. Login pertama membuat akun lokal berperan **member** dengan status **belum aktif**. Pengguna belum bisa masuk sampai **superadmin** mengaktifkannya di menu **Pengguna**.
 3. Bila 2FA diwajibkan, pengguna memasukkan kode Google Authenticator/Authy. Yang belum pernah memasang 2FA diminta memindai QR dulu, lalu mendapat 8 recovery code (sekali pakai, disimpan dalam bentuk hash).
 
@@ -146,7 +146,7 @@ Sama seperti lacak-hp: satu daftar global berisi alamat IP atau rentang CIDR (IP
 - Whitelist tidak bisa dinyalakan selama daftar kosong, dan alamat terakhir tidak bisa dihapus selama whitelist aktif.
 - Di production di belakang nginx/load balancer, **wajib isi `TRUSTED_PROXIES`** (mis. `127.0.0.1`), supaya aplikasi membaca IP asli pengunjung dari `X-Forwarded-For`, bukan IP proxy. Hanya proxy di daftar ini yang dipercaya.
 
-**Masa uji: 2FA saat ini dimatikan.** Nyalakan di menu **Keamanan** sebelum CekCari dipakai umum. Kunci 2FA yang sudah dipasang pengguna tetap tersimpan saat 2FA dimatikan.
+**Masa uji: 2FA saat ini dimatikan.** Nyalakan di menu **Keamanan** sebelum carikan.id dipakai umum. Kunci 2FA yang sudah dipasang pengguna tetap tersimpan saat 2FA dimatikan.
 
 Pengaturan `.env`:
 

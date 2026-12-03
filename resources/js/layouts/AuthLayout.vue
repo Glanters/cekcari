@@ -10,7 +10,7 @@ defineProps({
 const ONBOARDING_STEPS = [
     { title: 'Tempel link situs Anda', description: 'Satu kolom saja, tanpa formulir panjang.' },
     { title: 'Kami baca situsnya', description: 'Judul, deskripsi, tag, dan logo diambil otomatis.' },
-    { title: 'Langsung bisa ditemukan', description: 'Situs dan halaman-halamannya tampil di pencarian CekCari.' },
+    { title: 'Langsung bisa ditemukan', description: 'Situs dan halaman-halamannya tampil di pencarian carikan.id.' },
 ];
 </script>
 

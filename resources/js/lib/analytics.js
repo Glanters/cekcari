@@ -1,4 +1,4 @@
-// Statistik pengunjung CekCari. Setiap browser mendapat ID acak sendiri (bukan data pribadi);
+// Statistik pengunjung carikan.id. Setiap browser mendapat ID acak sendiri (bukan data pribadi);
 // server hanya menyimpan hash-nya. Data dikirim dengan sendBeacon agar tidak menunda halaman
 // atau perpindahan ke situs yang diklik.
 const VISITOR_ID_KEY = 'cekcari:visitor-id';

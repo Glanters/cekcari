@@ -23,7 +23,7 @@ test.group('SEO dan kerangka halaman', (group) => {
         const html = response.text()
         assert.include(
             html,
-            '<title>CekCari — Mesin Pencari Situs dan Halaman Web Indonesia</title>'
+            '<title>carikan.id — Mesin Pencari Situs dan Halaman Web Indonesia</title>'
         )
         assert.include(
             html,
@@ -36,7 +36,7 @@ test.group('SEO dan kerangka halaman', (group) => {
             '<meta property="og:image" content="https://cekcari.com/images/brand/cekcari-logo-512.png">'
         )
         assert.include(html, 'application/ld+json')
-        assert.include(html, '"@type":"WebSite","name":"CekCari","url":"https://cekcari.com/"')
+        assert.include(html, '"@type":"WebSite","name":"carikan.id","url":"https://cekcari.com/"')
         assert.include(html, '<html lang="id">')
         assert.notInclude(html, 'google-site-verification')
     })
@@ -71,7 +71,7 @@ test.group('SEO dan kerangka halaman', (group) => {
         response.assertStatus(200)
 
         const html = response.text()
-        assert.include(html, '<title>kopi — Hasil pencarian CekCari</title>')
+        assert.include(html, '<title>kopi — Hasil pencarian carikan.id</title>')
         assert.include(html, '<meta name="robots" content="noindex, follow">')
         assert.notInclude(html, 'rel="canonical"')
         assert.notInclude(html, 'application/ld+json')
@@ -85,7 +85,7 @@ test.group('SEO dan kerangka halaman', (group) => {
 
         assert.include(
             response.text(),
-            `<title>${'a'.repeat(60)}... — Hasil pencarian CekCari</title>`
+            `<title>${'a'.repeat(60)}... — Hasil pencarian carikan.id</title>`
         )
     })
 
@@ -106,7 +106,7 @@ test.group('SEO dan kerangka halaman', (group) => {
 
         response.assertStatus(404)
         assert.include(response.text(), '<meta name="robots" content="noindex, follow">')
-        assert.include(response.text(), '<title>Halaman tidak ditemukan — CekCari</title>')
+        assert.include(response.text(), '<title>Halaman tidak ditemukan — carikan.id</title>')
     })
 
     test('menyediakan robots.txt dan sitemap.xml untuk domain pencarian', async ({
@@ -133,7 +133,7 @@ test.group('SEO dan kerangka halaman', (group) => {
         response.assertStatus(200)
         assert.include(
             response.text(),
-            '<title>Cara pasang aplikasi CekCari di Android dan iPhone</title>'
+            '<title>Cara pasang aplikasi carikan.id di Android dan iPhone</title>'
         )
         assert.include(
             response.text(),
@@ -187,7 +187,7 @@ test.group('SEO dan kerangka halaman', (group) => {
         )
         assert.include(
             searchHome.text(),
-            '<meta name="apple-mobile-web-app-title" content="CekCari">'
+            '<meta name="apple-mobile-web-app-title" content="carikan.id">'
         )
 
         const panelLogin = await panel(client).get('/masuk')
@@ -200,7 +200,7 @@ test.group('SEO dan kerangka halaman', (group) => {
         const manifest = JSON.parse(await readFile(app.publicPath('manifest.webmanifest'), 'utf8'))
 
         assert.isNotEmpty(manifest.name)
-        assert.equal(manifest.short_name, 'CekCari')
+        assert.equal(manifest.short_name, 'carikan.id')
         assert.equal(manifest.start_url, '/')
         assert.equal(manifest.display, 'standalone')
 

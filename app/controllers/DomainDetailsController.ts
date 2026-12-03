@@ -7,7 +7,7 @@ import { success } from '#support/apiResponse'
 import { domainDetailsValidator } from '#validators/domainValidator'
 
 /**
- * Judul, deskripsi, dan tag yang tampil di CekCari, diubah oleh pemilik link atau superadmin.
+ * Judul, deskripsi, dan tag yang tampil di carikan.id, diubah oleh pemilik link atau superadmin.
  */
 @inject()
 export default class DomainDetailsController {

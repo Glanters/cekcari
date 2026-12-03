@@ -1,5 +1,5 @@
-// Nama merek dipakai di judul tab dan teks alternatif logo; sama untuk semua lingkungan.
-export const APP_NAME = 'CekCari';
+// Nama merek dipakai di judul tab, logo, dan teks alternatif; sama untuk semua lingkungan.
+export const APP_NAME = 'carikan.id';
 
-// Alamat yang tampil di bawah nama merek pada logo.
-export const APP_ADDRESS = 'carikan.id';
+// Keterangan kecil di bawah nama merek pada logo.
+export const APP_TAGLINE = 'Find everything right here';

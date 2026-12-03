@@ -9,7 +9,7 @@ const DUPLICATE_CLICK_SECONDS = 10
 
 /**
  * ID pengunjung dibuat acak di browser; yang disimpan hanya hash-nya agar tidak bisa dipakai
- * melacak orang yang sama di luar CekCari.
+ * melacak orang yang sama di luar carikan.id.
  */
 export function visitorKeyOf(visitorId: string): string {
     return createHash('sha256').update(`cekcari:${visitorId}`).digest('hex')

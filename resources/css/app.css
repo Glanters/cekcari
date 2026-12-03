@@ -35,7 +35,7 @@
 }
 
 /*
- * Satu-satunya sumber warna, huruf, bayangan, dan gerak aplikasi CekCari.
+ * Satu-satunya sumber warna, huruf, bayangan, dan gerak aplikasi carikan.id.
  * Identitas: grafit hangat + emas sampanye (emas yang diredam, bukan kuning terang), dipakai polos
  * tanpa gradasi atau pendar; kilau emas cukup datang dari logo. Space Grotesk untuk judul, DM Sans untuk teks.
  */
@@ -174,7 +174,7 @@
 }
 
 /*
- * Lensa besar di belakang pencarian beranda — ciri khas CekCari yang diambil dari logonya.
+ * Lensa besar di belakang pencarian beranda — ciri khas carikan.id yang diambil dari logonya.
  * Kaca tipis dengan bingkai emas; kisi di belakangnya tampak sedikit lebih terang, seperti dilihat lewat lensa.
  */
 @utility lens-glass {

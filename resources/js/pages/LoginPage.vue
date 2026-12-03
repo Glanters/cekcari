@@ -24,7 +24,7 @@ const STEP = Object.freeze({
 
 const STEP_TEXT = {
     [STEP.credentials]: {
-        title: 'Masuk ke panel CekCari',
+        title: 'Masuk ke panel carikan.id',
         subtitle: 'Gunakan email dan kata sandi Account Center Anda.',
     },
     [STEP.challenge]: {
@@ -33,7 +33,7 @@ const STEP_TEXT = {
     },
     [STEP.setup]: {
         title: 'Pasang verifikasi dua langkah',
-        subtitle: 'Akun panel CekCari wajib memakai 2FA. Cukup sekali, sekitar satu menit.',
+        subtitle: 'Akun panel carikan.id wajib memakai 2FA. Cukup sekali, sekitar satu menit.',
     },
     [STEP.recoveryCodes]: {
         title: '2FA sudah aktif',
@@ -108,7 +108,7 @@ const submitCredentials = handleSubmit(async (values) => {
     try {
         handleLoginResult(await authStore.login(values));
     } catch (error) {
-        // 403: akun sah di Account Center tetapi belum diaktifkan superadmin CekCari.
+        // 403: akun sah di Account Center tetapi belum diaktifkan superadmin carikan.id.
         if (error.response?.status === 403) {
             blockedMessage.value = getErrorMessage(error);
 
@@ -173,7 +173,7 @@ const submitCredentials = handleSubmit(async (values) => {
 
         <template #footer>
             <template v-if="step === STEP.credentials">
-                Akun dibuat lewat Account Center. Setelah masuk pertama kali, minta superadmin CekCari mengaktifkan akun Anda.
+                Akun dibuat lewat Account Center. Setelah masuk pertama kali, minta superadmin carikan.id mengaktifkan akun Anda.
             </template>
             <button
                 v-else-if="step !== STEP.recoveryCodes"

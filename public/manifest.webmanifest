@@ -1,8 +1,8 @@
 {
     "id": "/",
-    "name": "CekCari — Mesin Pencari Situs Indonesia",
-    "short_name": "CekCari",
-    "description": "Cari situs dan halaman web Indonesia dengan cepat di CekCari.",
+    "name": "carikan.id — Mesin Pencari Situs Indonesia",
+    "short_name": "carikan.id",
+    "description": "Cari situs dan halaman web Indonesia dengan cepat di carikan.id.",
     "lang": "id",
     "dir": "ltr",
     "start_url": "/",

@@ -34,7 +34,7 @@ function startsWith(bytes: Buffer, signature: number[]): boolean {
 }
 
 /**
- * Mencari ikon situs dan mengembalikan alamatnya. Logo tidak disimpan di server: halaman CekCari
+ * Mencari ikon situs dan mengembalikan alamatnya. Logo tidak disimpan di server: halaman carikan.id
  * menampilkannya langsung dari domain pemilik situs. Ikon diperiksa dulu agar alamat yang disimpan
  * benar-benar gambar, bukan halaman error. Bila tidak ada ikon yang layak, domain tetap tersimpan tanpa logo.
  *

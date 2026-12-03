@@ -6,7 +6,7 @@ import { assignRole, ROLES } from '#services/permissions'
 import type { AuthenticatedIdentity } from '#services/accountCenter/accountCenterResult'
 
 /**
- * Menyambungkan identitas Account Center ke akun lokal CekCari lewat email.
+ * Menyambungkan identitas Account Center ke akun lokal carikan.id lewat email.
  * Akun baru dibuat menunggu aktivasi superadmin, kecuali email superadmin awal dari .env
  * (tanpa itu tidak ada seorang pun yang bisa mengaktifkan akun pertama).
  */
