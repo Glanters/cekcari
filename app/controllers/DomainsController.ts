@@ -38,7 +38,8 @@ export default class DomainsController {
     /**
      * Member melihat link di situs yang dibagikan kepadanya (dan link lamanya sendiri yang belum
      * punya situs). Pengguna dengan izin domains.view_all (superadmin) melihat link semua member,
-     * kecuali meminta owner=mine; user_id menyaring satu member, site_id menyaring satu situs.
+     * kecuali meminta owner=mine; user_id menyaring satu member, site_id menyaring satu situs, dan
+     * nawala_status=blocked hanya menampilkan link yang terdaftar di Nawala (tidak tampil di pencarian).
      */
     async index(ctx: HttpContext) {
         const viewer = ctx.auth.getUserOrFail()
@@ -47,6 +48,7 @@ export default class DomainsController {
             owner,
             user_id: ownerId,
             site_id: siteId,
+            nawala_status: nawalaStatus,
         } = await ctx.request.validateUsing(domainIndexValidator)
         const { page, perPage } = paginationOf(ctx)
         const keyword = q ?? ''
@@ -60,6 +62,9 @@ export default class DomainsController {
                 query.where('domains.user_id', ownerId as number)
             )
             .if(siteId !== undefined, (query) => query.where('domains.site_id', siteId as number))
+            .if(nawalaStatus !== undefined, (query) =>
+                query.where('domains.nawala_status', nawalaStatus as string)
+            )
             .if(keyword !== '', (query) =>
                 query.where((match) =>
                     match

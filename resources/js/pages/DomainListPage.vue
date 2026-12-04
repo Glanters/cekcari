@@ -3,7 +3,7 @@ import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import dayjs from 'dayjs';
 import { FlexRender, tableFeatures, useTable } from '@tanstack/vue-table';
-import { CircleAlert, FolderOpen, Globe, Pencil, Search, SearchX, Trash2, X } from 'lucide-vue-next';
+import { CircleAlert, FolderOpen, Globe, Pencil, Search, SearchX, ShieldAlert, ShieldCheck, Trash2, X } from 'lucide-vue-next';
 import AddDomainBar from '@/components/AddDomainBar.vue';
 import DomainOwnerPicker from '@/components/DomainOwnerPicker.vue';
 import AppButton from '@/components/AppButton.vue';
@@ -57,6 +57,8 @@ const newSiteOwner = ref(null);
 // Situs (grup) tujuan link baru. Member wajib memilih salah satu situs yang dibagikan kepadanya.
 const targetSite = ref(null);
 const siteFilter = ref(null);
+// Hanya link yang terdaftar di Nawala; link ini tidak tampil di hasil pencarian carikan.id.
+const isNawalaOnly = ref(false);
 // null sampai daftar situs selesai dimuat; dipakai untuk member yang belum dibagikan situs apa pun.
 const sharedSiteTotal = ref(null);
 const editingDomain = ref(null);
@@ -181,6 +183,7 @@ const table = useTable({ features: tableFeatures({}), columns: visibleColumns, d
 
 watch(ownerFilter, () => loadDomains(1));
 watch(siteFilter, () => loadDomains(1));
+watch(isNawalaOnly, () => loadDomains(1));
 
 // Member dengan satu situs langsung memakainya; dengan beberapa situs, ia memilih sendiri.
 function handleSitesLoaded({ sites, total }) {
@@ -207,6 +210,7 @@ async function loadDomains(page = pagination.value.page) {
                 q: keyword || undefined,
                 owner: authStore.isSuperadmin ? ownerFilter.value : undefined,
                 site_id: siteFilter.value?.id ?? undefined,
+                nawala_status: isNawalaOnly.value ? 'blocked' : undefined,
             },
         });
 
@@ -219,7 +223,8 @@ async function loadDomains(page = pagination.value.page) {
         pagination.value = response.data.data.pagination;
         activeKeyword.value = keyword;
 
-        if (keyword === '') {
+        // Jumlah di judul halaman adalah semua link terdaftar, bukan hasil saringan Nawala.
+        if (keyword === '' && !isNawalaOnly.value) {
             registeredCount.value = pagination.value.total;
         }
     } catch (error) {
@@ -347,62 +352,83 @@ onMounted(() => loadDomains(1));
         <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
             <div
                 v-if="registeredCount > 0 || activeKeyword || authStore.isSuperadmin"
-                class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                class="mb-5 flex flex-col gap-3"
             >
-                <div class="relative w-full sm:max-w-sm">
-                    <label for="domain-search" class="sr-only">Cari link Anda</label>
-                    <Search class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ink-400" aria-hidden="true" />
-                    <input
-                        id="domain-search"
-                        v-model="searchText"
-                        type="text"
-                        enterkeyhint="search"
-                        autocomplete="off"
-                        placeholder="Cari judul atau link…"
-                        class="h-11 w-full rounded-full border border-ink-200 bg-surface pr-11 pl-11 text-base text-ink-900 shadow-card transition-colors placeholder:text-ink-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-100 focus:outline-none sm:text-sm"
-                    />
-                    <button
-                        v-if="searchText"
-                        type="button"
-                        class="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-ink-400 hover:bg-ink-100 hover:text-ink-700"
-                        aria-label="Hapus pencarian"
-                        @click="clearSearch"
+                <!-- Saringan boleh turun ke baris berikutnya supaya tidak mendorong halaman melebar di layar sedang. -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div class="relative w-full sm:w-72">
+                        <label for="domain-search" class="sr-only">Cari link Anda</label>
+                        <Search class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ink-400" aria-hidden="true" />
+                        <input
+                            id="domain-search"
+                            v-model="searchText"
+                            type="text"
+                            enterkeyhint="search"
+                            autocomplete="off"
+                            placeholder="Cari judul atau link…"
+                            class="h-11 w-full rounded-full border border-ink-200 bg-surface pr-11 pl-11 text-base text-ink-900 shadow-card transition-colors placeholder:text-ink-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-100 focus:outline-none sm:text-sm"
+                        />
+                        <button
+                            v-if="searchText"
+                            type="button"
+                            class="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+                            aria-label="Hapus pencarian"
+                            @click="clearSearch"
+                        >
+                            <X class="size-4" />
+                        </button>
+                    </div>
+                    <div class="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
+                        <span id="site-filter-label" class="sr-only">Saring menurut situs</span>
+                        <SitePicker
+                            v-model="siteFilter"
+                            tone="light"
+                            label-id="site-filter-label"
+                            placeholder="Semua situs"
+                            is-clearable
+                        />
+                        <button
+                            type="button"
+                            class="flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors"
+                            :class="
+                                isNawalaOnly
+                                    ? 'border-danger-300 bg-danger-50 text-danger-700'
+                                    : 'border-ink-200 bg-surface text-ink-600 shadow-card hover:bg-ink-100'
+                            "
+                            :aria-pressed="isNawalaOnly"
+                            @click="isNawalaOnly = !isNawalaOnly"
+                        >
+                            <ShieldAlert class="size-4" aria-hidden="true" />
+                            Nawala
+                        </button>
+                    </div>
+                    <div
+                        v-if="authStore.isSuperadmin"
+                        class="flex w-full rounded-full border border-ink-200 bg-surface p-1 shadow-card sm:ml-auto sm:w-auto"
+                        role="group"
+                        aria-label="Saring pemilik link"
                     >
-                        <X class="size-4" />
-                    </button>
-                </div>
-                <div class="flex w-full items-center gap-2 sm:w-auto">
-                    <span id="site-filter-label" class="sr-only">Saring menurut situs</span>
-                    <SitePicker
-                        v-model="siteFilter"
-                        tone="light"
-                        label-id="site-filter-label"
-                        placeholder="Semua situs"
-                        is-clearable
-                    />
-                </div>
-                <div
-                    v-if="authStore.isSuperadmin"
-                    class="flex rounded-full border border-ink-200 bg-surface p-1 shadow-card sm:order-last"
-                    role="group"
-                    aria-label="Saring pemilik link"
-                >
-                    <button
-                        v-for="filter in OWNER_FILTERS"
-                        :key="filter.value"
-                        type="button"
-                        class="h-9 flex-1 cursor-pointer rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors sm:flex-none"
-                        :class="ownerFilter === filter.value ? 'bg-ink-900 text-ink-50' : 'text-ink-600 hover:bg-ink-100'"
-                        :aria-pressed="ownerFilter === filter.value"
-                        @click="ownerFilter = filter.value"
-                    >
-                        {{ filter.label }}
-                    </button>
+                        <button
+                            v-for="filter in OWNER_FILTERS"
+                            :key="filter.value"
+                            type="button"
+                            class="h-9 flex-1 cursor-pointer rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors sm:flex-none"
+                            :class="ownerFilter === filter.value ? 'bg-ink-900 text-ink-50' : 'text-ink-600 hover:bg-ink-100'"
+                            :aria-pressed="ownerFilter === filter.value"
+                            @click="ownerFilter = filter.value"
+                        >
+                            {{ filter.label }}
+                        </button>
+                    </div>
                 </div>
                 <p class="text-sm text-ink-500" aria-live="polite">
                     <template v-if="activeKeyword">
                         <span class="font-mono font-medium text-ink-800">{{ pagination.total }}</span> link cocok dengan
                         “{{ activeKeyword }}”
+                    </template>
+                    <template v-else-if="hasLoadedOnce && isNawalaOnly">
+                        <span class="font-mono font-medium text-danger-700">{{ pagination.total }}</span> link terdaftar di
+                        Nawala, tidak tampil di pencarian
                     </template>
                     <template v-else-if="hasLoadedOnce">
                         Menampilkan {{ domains.length }} dari
@@ -439,6 +465,16 @@ onMounted(() => loadDomains(1));
                     description="Coba kata lain dari judul atau alamat link, misalnya nama domainnya."
                 >
                     <AppButton variant="secondary" @click="clearSearch">Hapus pencarian</AppButton>
+                </EmptyState>
+            </div>
+
+            <div v-else-if="domains.length === 0 && isNawalaOnly" class="rounded-3xl border border-ink-200/70 bg-surface">
+                <EmptyState
+                    :icon="ShieldCheck"
+                    title="Tidak ada link yang terdaftar di Nawala"
+                    description="Semua link di daftar ini aman dan tampil di hasil pencarian."
+                >
+                    <AppButton variant="secondary" @click="isNawalaOnly = false">Tampilkan semua link</AppButton>
                 </EmptyState>
             </div>
 

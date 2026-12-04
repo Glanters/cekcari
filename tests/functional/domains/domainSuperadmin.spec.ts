@@ -61,6 +61,42 @@ test.group('Panel domain: superadmin mengelola situs semua member', (group) => {
         )
     })
 
+    test('filter nawala_status=blocked hanya menampilkan link yang terdaftar di Nawala', async ({
+        client,
+        assert,
+    }) => {
+        const superadmin = await createSuperadmin()
+        const member = await createUser()
+        const blocked = await createDomain({ nawalaStatus: 'blocked' }, member)
+        const ownBlocked = await createDomain({ nawalaStatus: 'blocked' }, superadmin)
+        await createDomain({ nawalaStatus: 'safe' }, member)
+        await createDomain({ nawalaStatus: null }, member)
+
+        const all = await panel(client)
+            .get('/api/v1/domains?nawala_status=blocked')
+            .loginAs(superadmin)
+        all.assertStatus(200)
+        assert.sameMembers(
+            all.body().data.items.map((item: { id: number }) => item.id),
+            [blocked.id, ownBlocked.id]
+        )
+        assert.equal(all.body().data.pagination.total, 2)
+
+        // Member hanya melihat link Nawala miliknya sendiri.
+        const own = await panel(client)
+            .get('/api/v1/domains?nawala_status=blocked&owner=all')
+            .loginAs(member)
+        assert.deepEqual(
+            own.body().data.items.map((item: { id: number }) => item.id),
+            [blocked.id]
+        )
+
+        const invalid = await panel(client)
+            .get('/api/v1/domains?nawala_status=apa')
+            .loginAs(superadmin)
+        invalid.assertStatus(422)
+    })
+
     test('member hanya melihat situsnya sendiri walau meminta owner=all atau user_id lain', async ({
         client,
         assert,

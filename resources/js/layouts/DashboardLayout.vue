@@ -56,7 +56,7 @@ async function logout() {
     <div class="flex min-h-dvh flex-col">
         <header class="bg-ink-950">
             <div class="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
-                <AppLogo tone="light" />
+                <AppLogo tone="light" is-mark-only-on-mobile />
 
                 <nav class="flex items-center gap-1" aria-label="Menu panel">
                     <RouterLink
@@ -70,8 +70,8 @@ async function logout() {
                         :title="item.label"
                     >
                         <component :is="item.icon" class="size-4" aria-hidden="true" />
-                        <!-- Lima menu superadmin baru muat berlabel di layar lebar; di bawahnya cukup ikon. -->
-                        <span class="hidden whitespace-nowrap lg:inline">{{ item.label }}</span>
+                        <!-- Lima menu superadmin baru muat berlabel di samping logo dan keterangannya pada layar xl; di bawahnya cukup ikon. -->
+                        <span class="hidden whitespace-nowrap xl:inline">{{ item.label }}</span>
                     </RouterLink>
                 </nav>
 

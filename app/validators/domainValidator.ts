@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import Domain from '#models/domain'
+import Domain, { NAWALA_STATUSES } from '#models/domain'
 import Site from '#models/Site'
 import User from '#models/user'
 import {
@@ -109,6 +109,7 @@ export const domainIndexValidator = vine.create({
     owner: vine.enum(DOMAIN_OWNER_SCOPES).optional(),
     user_id: vine.number().withoutDecimals().min(1).optional(),
     site_id: vine.number().withoutDecimals().min(1).optional(),
+    nawala_status: vine.enum(NAWALA_STATUSES).optional(),
 })
 
 domainIndexValidator.messagesProvider = localizedMessages({
@@ -116,6 +117,7 @@ domainIndexValidator.messagesProvider = localizedMessages({
     owner: 'cakupan pemilik',
     user_id: 'pemilik',
     site_id: 'situs',
+    nawala_status: 'status Nawala',
 })
 
 export const storeDomainValidator = vine.withMetaData<LinkRuleMeta>().create({
