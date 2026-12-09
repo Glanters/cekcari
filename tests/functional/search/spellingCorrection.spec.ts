@@ -3,7 +3,12 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import { search } from '#tests/helpers'
 import SpellingCorrector from '#services/SpellingCorrector'
-import { attachTag, createDomain, createDomains, softDelete } from '#tests/functional/search/fixtures'
+import {
+    attachTag,
+    createDomain,
+    createDomains,
+    softDelete,
+} from '#tests/functional/search/fixtures'
 
 test.group('Koreksi salah ketik', (group) => {
     group.each.setup(() => testUtils.db().withGlobalTransaction())
@@ -47,6 +52,21 @@ test.group('Koreksi salah ketik', (group) => {
         assert.isNull(await corrector.correct('zzqxv'))
     })
 
+    test('tidak memotong kata berimbuhan menjadi kata dasar atau kata lain', async ({
+        assert,
+        client,
+    }) => {
+        await createDomain({ title: 'Maka Jaya', host: 'makajaya.id' })
+        await createDomain({ title: 'Warung Makan', host: 'warungmakan.id' })
+
+        const corrector = new SpellingCorrector()
+        assert.isNull(await corrector.correct('makanan'))
+        assert.equal(await corrector.correct('warungg'), 'warung')
+
+        const response = await search(client).get('/api/v1/search-results?q=makanan')
+        response.assertBodyContains({ data: { corrected_query: null } })
+    })
+
     test('tidak menyarankan kata dari situs yang sudah dihapus', async ({ assert }) => {
         await softDelete(await createDomain({ title: 'Rahasia Lama', host: 'rahasialama.id' }))
 
@@ -66,11 +86,15 @@ test.group('Koreksi salah ketik', (group) => {
         })
     })
 
-    test('nama mirip harus cocok untuk setiap kata, bukan cukup satu kata umum', async ({ client }) => {
+    test('nama mirip harus cocok untuk setiap kata, bukan cukup satu kata umum', async ({
+        client,
+    }) => {
         await createDomains(3, { title: 'Togel Jaya' })
         await createDomain({ title: 'Togel Online Resmi', host: 'togelonline.id' })
 
-        const response = await search(client).get('/api/v1/search-results?q=togel%20onlenn&exact=true')
+        const response = await search(client).get(
+            '/api/v1/search-results?q=togel%20onlenn&exact=true'
+        )
 
         response.assertStatus(200)
         response.assertBodyContains({

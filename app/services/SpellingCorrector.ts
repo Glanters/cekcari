@@ -5,6 +5,10 @@ const MIN_CORRECTABLE_LENGTH = 3
 const MAX_WORDS = 6
 // Kemiripan trigram minimal agar sebuah kata dianggap salah ketik dari kata di kosakata.
 const SIMILARITY_THRESHOLD = 0.4
+// Kata kosakata yang menjadi awal kata ketikan dengan sisa sepanjang ini atau lebih bukan salah ketik,
+// melainkan kata lain: "makanan" tidak boleh dikoreksi menjadi "maka" atau "makan" (akhiran -an, -nya,
+// -kan minimal 2 huruf). Satu huruf lebih tetap dikoreksi ("nusantaraa" → "nusantara").
+const MIN_EXTRA_LETTERS_FOR_OTHER_WORD = 2
 // Koreksi menghitung kemiripan atas seluruh kosakata; dibatasi agar kata acak dari publik tidak menahan database.
 const CORRECTION_TIMEOUT_MS = 2000
 // Kode kesalahan PostgreSQL saat statement_timeout terlewati.
@@ -80,6 +84,10 @@ export default class SpellingCorrector {
                 (
                     SELECT vocabulary.word FROM vocabulary
                     WHERE similarity(vocabulary.word, typed.typed_word) > ?
+                        AND NOT (
+                            left(typed.typed_word, length(vocabulary.word)) = vocabulary.word
+                            AND length(typed.typed_word) - length(vocabulary.word) >= ?
+                        )
                     ORDER BY similarity(vocabulary.word, typed.typed_word) DESC,
                         vocabulary.nentry DESC,
                         vocabulary.word ASC
@@ -87,7 +95,7 @@ export default class SpellingCorrector {
                 ) AS candidate
             FROM typed
             ORDER BY typed.position`,
-            [...words, SIMILARITY_THRESHOLD]
+            [...words, SIMILARITY_THRESHOLD, MIN_EXTRA_LETTERS_FOR_OTHER_WORD]
         )
 
         if (!result) {
