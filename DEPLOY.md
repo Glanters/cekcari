@@ -1,8 +1,7 @@
 # Memasang di server (manual)
 
 carikan.id di server Ubuntu 22.04/24.04 dengan PostgreSQL, Redis, PM2, dan Nginx. Semua langkah dikerjakan
-manual (tidak ada skrip pemasang otomatis). Aplikasi tidak memakai Docker; Docker hanya dipakai bila
-hasil web OpenSERP (langkah 6, opsional) dinyalakan.
+manual (tidak ada skrip pemasang otomatis) dan tanpa Docker. Hasil web OpenSERP (langkah 6) opsional.
 
 | Domain | Isi |
 |---|---|
@@ -54,6 +53,7 @@ pm2 save
 |---|---|
 | `cekcari-web` | Aplikasi web (hanya localhost; publik lewat Nginx) |
 | `cekcari-queue` | Worker antrean PostgreSQL: crawl situs dan crawl ulang mingguan |
+| `cekcari-openserp` | Server OpenSERP untuk hasil web (hanya ada bila langkah 6 dikerjakan; hanya localhost) |
 
 ## 5. Nginx dan sertifikat
 
@@ -77,23 +77,36 @@ Bila carikan.id tidak menemukan situs untuk sebuah kata kunci, halaman hasil men
 DuckDuckGo, Bing, dan Google di Chromium tanpa layar, jadi butuh RAM tambahan untuk Chromium dan sesekali bisa terkena
 CAPTCHA atau diblokir. Bila itu terjadi, halaman kembali menampilkan "Belum ada situs".
 
-1. **Pasang Docker** (hanya untuk OpenSERP; aplikasi carikan.id tetap tanpa Docker):
+1. **Pasang binary OpenSERP** di `/opt/openserp`. Unduh arsip Linux amd64 dari
+   [halaman rilis](https://github.com/karust/openserp/releases), lalu ekstrak sampai ada
+   `/opt/openserp/openserp` dan `/opt/openserp/config.yaml` (arsip rilis sudah memuat `config.yaml`):
 
    ```bash
-   sudo apt install -y docker.io
-   sudo systemctl enable --now docker
+   sudo mkdir -p /opt/openserp
+   sudo chown "$USER" /opt/openserp
+   # ekstrak arsip yang diunduh ke /opt/openserp, lalu:
+   chmod +x /opt/openserp/openserp
    ```
 
-2. **Jalankan OpenSERP** hanya di localhost, dan ikut menyala lagi setelah server reboot:
+   Folder lain boleh dipakai: jalankan `OPENSERP_DIR=/folder/anda pm2 startOrRestart ecosystem.config.cjs --update-env`.
+
+2. **Pasang Chrome atau Chromium** di server; OpenSERP memakainya untuk membuka halaman hasil mesin pencari.
+   Bila tidak terdeteksi otomatis, isi `browser_path` di `/opt/openserp/config.yaml`. Paket Chromium bawaan
+   Ubuntu berupa snap yang sering bermasalah bila dijalankan PM2; Google Chrome (`.deb`) biasanya lebih aman.
+
+3. **Jalankan lewat PM2.** `ecosystem.config.cjs` otomatis menambahkan proses `cekcari-openserp` bila
+   `/opt/openserp/openserp` ada. Prosesnya hanya mendengarkan `127.0.0.1:7000`, dan ikut menyala lagi setelah
+   reboot lewat `pm2 save`:
 
    ```bash
-   sudo docker run -d --name openserp --restart unless-stopped \
-       -p 127.0.0.1:7000:7000 karust/openserp serve -a 0.0.0.0 -p 7000
+   pm2 startOrRestart ecosystem.config.cjs --update-env
+   pm2 save
    ```
 
-   Jangan membuka port 7000 ke publik; OpenSERP tidak memakai kunci akses.
+   Jangan membuka port 7000 ke publik; OpenSERP tidak memakai kunci akses. Port dan alamatnya harus sama
+   dengan `OPENSERP_URL` di `.env`.
 
-3. **Cek jalan:**
+4. **Cek jalan:**
 
    ```bash
    curl -s 'http://127.0.0.1:7000/mega/search?text=kopi&mode=any&engines=duckduckgo,bing&limit=3'
@@ -102,7 +115,7 @@ CAPTCHA atau diblokir. Bila itu terjadi, halaman kembali menampilkan "Belum ada 
    Jawaban berisi `"results": [...]`. Kode 429 berarti mesin pencari meminta CAPTCHA; coba lagi nanti atau
    ubah urutan mesin.
 
-4. **Isi `.env`**, lalu `pm2 startOrRestart ecosystem.config.cjs --update-env`:
+5. **Isi `.env`**, lalu `pm2 startOrRestart ecosystem.config.cjs --update-env`:
 
    ```dotenv
    OPENSERP_URL=http://127.0.0.1:7000
@@ -118,9 +131,11 @@ CAPTCHA atau diblokir. Bila itu terjadi, halaman kembali menampilkan "Belum ada 
 Fitur pemecah CAPTCHA berbayar (2Captcha) di OpenSERP sengaja tidak dipakai.
 
 ```bash
-sudo docker logs --tail 50 openserp     # log OpenSERP
-sudo docker pull karust/openserp && sudo docker rm -f openserp   # perbarui, lalu ulangi langkah 2
+pm2 logs cekcari-openserp --lines 50 --nostream   # log OpenSERP
 ```
+
+Memperbarui OpenSERP: cadangkan `config.yaml` bila sudah diubah, ekstrak arsip rilis baru ke `/opt/openserp`,
+kembalikan `config.yaml`, lalu `pm2 restart cekcari-openserp`.
 
 ## Pindah domain (mis. dari server uji ke cekcari.com)
 
