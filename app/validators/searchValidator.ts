@@ -18,6 +18,11 @@ export const searchResultsValidator = vine.create({
     exact: vine.boolean().optional(),
 })
 
+// Hasil web luar hanya butuh kata kunci.
+export const webResultsValidator = vine.create({
+    q: vine.string().trim().minLength(1).maxLength(200),
+})
+
 /**
  * Pesan global (start/validator.ts) dengan nama kolom yang dipahami pengunjung. Dibuat saat dipakai
  * karena pesan global baru terpasang setelah preload selesai.

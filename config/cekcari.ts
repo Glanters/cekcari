@@ -52,6 +52,16 @@ export const nawala = {
     timeoutMs: env.get('NAWALA_TIMEOUT_MS') ?? 30000,
 }
 
+// Hasil web dari server OpenSERP sendiri saat carikan.id tidak punya situs untuk kata kunci itu.
+// Bila alamatnya kosong, fitur ini mati dan halaman hanya menampilkan saran pencarian.
+export const webSearch = {
+    openSerpUrl: (env.get('OPENSERP_URL') ?? '').trim(),
+    engines: env.get('OPENSERP_ENGINES') ?? 'duckduckgo,bing,google',
+    timeoutMs: env.get('OPENSERP_TIMEOUT_MS') ?? 30000,
+    // OpenSERP lambat dan bisa terkena CAPTCHA, jadi kata kunci yang sama memakai hasil tersimpan.
+    cacheSeconds: env.get('OPENSERP_CACHE_SECONDS') ?? 21600,
+}
+
 export const accountCenter = {
     driver: env.get('ACCOUNTCENTER_DRIVER') ?? 'http',
     uri: env.get('ACCOUNTCENTER_URI') ?? '',

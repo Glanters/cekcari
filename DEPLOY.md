@@ -1,7 +1,8 @@
 # Memasang di server (manual)
 
 carikan.id di server Ubuntu 22.04/24.04 dengan PostgreSQL, Redis, PM2, dan Nginx. Semua langkah dikerjakan
-manual (tidak ada skrip pemasang otomatis dan tidak memakai Docker).
+manual (tidak ada skrip pemasang otomatis). Aplikasi tidak memakai Docker; Docker hanya dipakai bila
+hasil web OpenSERP (langkah 6, opsional) dinyalakan.
 
 | Domain | Isi |
 |---|---|
@@ -68,6 +69,58 @@ Bila domain harus selalu lewat Cloudflare, pakai Origin Certificate: simpan ke
 
 Bila sertifikat gagal terbit: pastikan A record menunjuk ke IP server, domain tidak lagi ada di
 Cloudflare Tunnel, dan record sementara **DNS only** (bukan Proxied) selama sertifikat diterbitkan.
+
+## 6. Hasil web OpenSERP (opsional)
+
+Bila carikan.id tidak menemukan situs untuk sebuah kata kunci, halaman hasil menampilkan hasil web dari server
+[OpenSERP](https://github.com/karust/openserp) sendiri, tampil sama seperti hasil biasa. OpenSERP membuka halaman
+DuckDuckGo, Bing, dan Google di Chromium tanpa layar, jadi butuh RAM tambahan untuk Chromium dan sesekali bisa terkena
+CAPTCHA atau diblokir. Bila itu terjadi, halaman kembali menampilkan "Belum ada situs".
+
+1. **Pasang Docker** (hanya untuk OpenSERP; aplikasi carikan.id tetap tanpa Docker):
+
+   ```bash
+   sudo apt install -y docker.io
+   sudo systemctl enable --now docker
+   ```
+
+2. **Jalankan OpenSERP** hanya di localhost, dan ikut menyala lagi setelah server reboot:
+
+   ```bash
+   sudo docker run -d --name openserp --restart unless-stopped \
+       -p 127.0.0.1:7000:7000 karust/openserp serve -a 0.0.0.0 -p 7000
+   ```
+
+   Jangan membuka port 7000 ke publik; OpenSERP tidak memakai kunci akses.
+
+3. **Cek jalan:**
+
+   ```bash
+   curl -s 'http://127.0.0.1:7000/mega/search?text=kopi&mode=any&engines=duckduckgo,bing&limit=3'
+   ```
+
+   Jawaban berisi `"results": [...]`. Kode 429 berarti mesin pencari meminta CAPTCHA; coba lagi nanti atau
+   ubah urutan mesin.
+
+4. **Isi `.env`**, lalu `pm2 startOrRestart ecosystem.config.cjs --update-env`:
+
+   ```dotenv
+   OPENSERP_URL=http://127.0.0.1:7000
+   OPENSERP_ENGINES=duckduckgo,bing,google
+   OPENSERP_TIMEOUT_MS=30000
+   OPENSERP_CACHE_SECONDS=21600
+   ```
+
+   Mesin dicoba berurutan sampai satu berhasil. Hasil kata kunci yang sama disimpan di Redis selama
+   `OPENSERP_CACHE_SECONDS`, dan setiap IP dibatasi 20 permintaan hasil web per menit. Kosongkan `OPENSERP_URL`
+   untuk mematikan fitur ini.
+
+Fitur pemecah CAPTCHA berbayar (2Captcha) di OpenSERP sengaja tidak dipakai.
+
+```bash
+sudo docker logs --tail 50 openserp     # log OpenSERP
+sudo docker pull karust/openserp && sudo docker rm -f openserp   # perbarui, lalu ulangi langkah 2
+```
 
 ## Pindah domain (mis. dari server uji ke cekcari.com)
 

@@ -26,6 +26,8 @@ const isFuzzy = ref(false);
 const correctedQuery = ref(null);
 const isLoading = ref(false);
 const errorMessage = ref('');
+// Hasil web luar, hanya diminta saat carikan.id tidak menemukan situs; tampil seperti hasil biasa.
+const webResults = ref([]);
 let latestRequestId = 0;
 
 const keyword = computed(() => String(route.query.q ?? '').trim());
@@ -60,7 +62,19 @@ async function loadResults() {
         }
 
         const payload = response.data.data;
+        // Tetap dalam keadaan memuat sampai hasil web datang, supaya halaman tidak berkedip
+        // menampilkan "belum ada situs" lebih dulu.
+        const fallbackResults =
+            payload.items.length === 0 && !payload.promoted && currentPage.value === 1
+                ? await fetchWebResults()
+                : [];
+
+        if (requestId !== latestRequestId) {
+            return;
+        }
+
         results.value = payload.items;
+        webResults.value = fallbackResults;
         pagination.value = payload.pagination;
         markers.value = payload.highlight;
         promoted.value = payload.promoted;
@@ -69,6 +83,7 @@ async function loadResults() {
     } catch (error) {
         if (requestId === latestRequestId) {
             results.value = [];
+            webResults.value = [];
             promoted.value = null;
             errorMessage.value = getErrorMessage(error);
         }
@@ -76,6 +91,18 @@ async function loadResults() {
         if (requestId === latestRequestId) {
             isLoading.value = false;
         }
+    }
+}
+
+async function fetchWebResults() {
+    try {
+        const response = await http.get('/web-results', { params: { q: keyword.value } });
+
+        // Bentuk disamakan dengan hasil carikan.id agar bisa memakai ResultCard yang sama.
+        return response.data.data.items.map((item) => ({ ...item, logo_url: null, related_pages: [] }));
+    } catch {
+        // Hasil web hanya pelengkap: bila gagal, halaman tetap menampilkan saran pencarian.
+        return [];
     }
 }
 
@@ -148,6 +175,18 @@ watch(
                         Muat ulang hasil
                     </AppButton>
                 </div>
+
+                <template v-else-if="results.length === 0 && !promoted && webResults.length">
+                    <p class="text-sm text-ink-500" aria-live="polite">
+                        <span class="font-mono font-medium text-ink-700">{{ webResults.length.toLocaleString('id-ID') }}</span>
+                        situs ditemukan
+                    </p>
+                    <ol class="mt-2" aria-label="Hasil pencarian">
+                        <li v-for="result in webResults" :key="result.url">
+                            <ResultCard :result="result" :markers="markers" />
+                        </li>
+                    </ol>
+                </template>
 
                 <div v-else-if="results.length === 0 && !promoted" class="py-10">
                     <p class="flex items-center gap-2 font-display text-xl font-semibold text-ink-900">

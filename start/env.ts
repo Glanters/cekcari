@@ -55,6 +55,12 @@ export default await Env.create(new URL('../', import.meta.url), {
     NAWALA_API_KEY: Env.schema.secret.optional(),
     NAWALA_TIMEOUT_MS: Env.schema.number.optional(),
 
+    // Hasil web dari server OpenSERP sendiri saat carikan.id tidak menemukan situs. Kosong = mati.
+    OPENSERP_URL: Env.schema.string.optional(),
+    OPENSERP_ENGINES: Env.schema.string.optional(),
+    OPENSERP_TIMEOUT_MS: Env.schema.number.optional(),
+    OPENSERP_CACHE_SECONDS: Env.schema.number.optional(),
+
     // Proxy di depan aplikasi (dipisah koma, boleh CIDR). Jangan "*": IP bisa dipalsukan.
     TRUSTED_PROXIES: Env.schema.string.optional(),
 })

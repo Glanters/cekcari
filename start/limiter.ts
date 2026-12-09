@@ -5,6 +5,9 @@ import limiter from '@adonisjs/limiter/services/main'
  */
 export const throttleSearch = limiter.define('search', (ctx) => limiter.allowRequests(120).every('1 minute').usingKey(`search:${ctx.request.ip()}`))
 
+// Lebih ketat dari pencarian biasa: setiap kata kunci baru membuka browser di server OpenSERP.
+export const throttleWebSearch = limiter.define('web-search', (ctx) => limiter.allowRequests(20).every('1 minute').usingKey(`web-search:${ctx.request.ip()}`))
+
 export const throttleAuth = limiter.define('auth', (ctx) => limiter.allowRequests(10).every('1 minute').usingKey(`auth:${ctx.request.ip()}`))
 
 // 30/menit cukup untuk menambahkan satu daftar berisi maksimal 20 situs sekaligus.
