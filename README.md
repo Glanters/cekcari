@@ -88,7 +88,7 @@ Saat go-live di cekcari.com:
 
 1. Isi `.env`: `SEARCH_DOMAIN=cekcari.com`, `SEARCH_URL=https://cekcari.com`, dan domain panel (`PANEL_DOMAIN`).
 2. Pasang HTTPS, lalu arahkan `www.cekcari.com` dan `http://` ke `https://cekcari.com` dengan redirect 301 di web server, supaya Google hanya melihat satu alamat.
-3. Daftarkan `https://cekcari.com` di [Google Search Console](https://search.google.com/search-console), salin kode verifikasi ke `GOOGLE_SITE_VERIFICATION`, lalu kirim `https://cekcari.com/sitemap.xml`.
+3. Daftarkan `https://cekcari.com` di [Google Search Console](https://search.google.com/search-console), salin kode verifikasi ke `GOOGLE_SITE_VERIFICATION`, lalu kirim `https://cekcari.com/sitemap.xml`. Ulangi di [Bing Webmaster Tools](https://www.bing.com/webmasters) dengan `BING_SITE_VERIFICATION`.
 4. Jangan daftarkan domain panel di Search Console.
 
 ## Kecepatan dan cache

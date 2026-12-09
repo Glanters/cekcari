@@ -36,9 +36,58 @@ test.group('SEO dan kerangka halaman', (group) => {
             '<meta property="og:image" content="https://cekcari.com/images/brand/cekcari-logo-512.png">'
         )
         assert.include(html, 'application/ld+json')
-        assert.include(html, '"@type":"WebSite","name":"carikan.id","url":"https://cekcari.com/"')
+        assert.include(
+            html,
+            '"@type":"WebSite","@id":"https://cekcari.com/#website","name":"carikan.id"'
+        )
+        assert.include(html, '"url":"https://cekcari.com/"')
         assert.include(html, '<html lang="id">')
         assert.notInclude(html, 'google-site-verification')
+        assert.notInclude(html, 'msvalidate.01')
+    })
+
+    test('melengkapi gambar open graph, kartu twitter, dan nama lain merek', async ({
+        client,
+        assert,
+    }) => {
+        const response = await search(client).get('/')
+        const html = response.text()
+
+        assert.include(html, '<meta property="og:image:width" content="512">')
+        assert.include(html, '<meta property="og:image:height" content="512">')
+        assert.include(html, '<meta property="og:image:alt" content="Logo carikan.id">')
+        assert.include(
+            html,
+            '<meta name="twitter:title" content="carikan.id — Mesin Pencari Situs dan Halaman Web Indonesia">'
+        )
+        assert.include(html, '"alternateName":["carikan","CekCari"]')
+        assert.include(html, '"publisher":{"@id":"https://cekcari.com/#organization"}')
+    })
+
+    test('browser bisa menambahkan carikan.id sebagai mesin pencari lewat OpenSearch', async ({
+        client,
+        assert,
+    }) => {
+        const home = await search(client).get('/')
+        assert.include(
+            home.text(),
+            '<link rel="search" type="application/opensearchdescription+xml" title="carikan.id" href="/opensearch.xml">'
+        )
+
+        const description = await search(client).get('/opensearch.xml')
+        description.assertStatus(200)
+        assert.equal(
+            description.header('content-type'),
+            'application/opensearchdescription+xml; charset=UTF-8'
+        )
+        assert.include(description.text(), '<ShortName>carikan.id</ShortName>')
+        assert.include(
+            description.text(),
+            '<Url type="text/html" method="get" template="https://cekcari.com/cari?q={searchTerms}"/>'
+        )
+
+        const panelPage = await panel(client).get('/masuk')
+        assert.notInclude(panelPage.text(), 'opensearch')
     })
 
     test('memberi data terstruktur nonce CSP yang sama dengan header', async ({

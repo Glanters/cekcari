@@ -21,6 +21,7 @@ for (const host of domains.allSearch) {
         .group(() => {
             router.get('/robots.txt', [CrawlerFilesController, 'searchRobots'])
             router.get('/sitemap.xml', [CrawlerFilesController, 'searchSitemap'])
+            router.get('/opensearch.xml', [CrawlerFilesController, 'searchOpenSearch'])
             router.get('/', [SpaPagesController, 'searchHome'])
             router.get('/cari', [SpaPagesController, 'searchResults'])
             router.get('/pasang-aplikasi', [SpaPagesController, 'installGuide'])

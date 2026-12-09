@@ -25,7 +25,11 @@ export const seo = {
     defaultDescription:
         'Cari situs dan halaman web Indonesia dengan cepat di carikan.id. Ketik kata kunci, temukan situs yang relevan beserta halaman-halaman di dalamnya.',
     imagePath: '/images/brand/cekcari-logo-512.png',
+    // Nama lain yang mungkin diketik orang; membantu Google mengenali merek baru dan lamanya.
+    alternateNames: ['carikan', 'CekCari'],
+    imageSize: 512,
     googleSiteVerification: env.get('GOOGLE_SITE_VERIFICATION') ?? '',
+    bingSiteVerification: env.get('BING_SITE_VERIFICATION') ?? '',
     isIndexingAllowed: env.get('SEO_ALLOW_INDEXING') ?? true,
 }
 

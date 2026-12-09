@@ -98,7 +98,9 @@ export default class SpaPagesController {
             site: {
                 name: seo.siteName,
                 imageUrl: `${searchUrlOf(ctx.request.hostname() ?? '')}${seo.imagePath}`,
+                imageSize: seo.imageSize,
                 googleSiteVerification: seo.googleSiteVerification,
+                bingSiteVerification: seo.bingSiteVerification,
             },
         })
     }
@@ -111,12 +113,28 @@ function siteStructuredData(baseUrl: string): string {
     const json = JSON.stringify({
         '@context': 'https://schema.org',
         '@graph': [
-            { '@type': 'WebSite', 'name': seo.siteName, 'url': homeUrl, 'inLanguage': 'id-ID' },
+            {
+                '@type': 'WebSite',
+                '@id': `${homeUrl}#website`,
+                'name': seo.siteName,
+                'alternateName': seo.alternateNames,
+                'url': homeUrl,
+                'description': seo.defaultDescription,
+                'inLanguage': 'id-ID',
+                'publisher': { '@id': `${homeUrl}#organization` },
+            },
             {
                 '@type': 'Organization',
+                '@id': `${homeUrl}#organization`,
                 'name': seo.siteName,
+                'alternateName': seo.alternateNames,
                 'url': homeUrl,
-                'logo': `${baseUrl}${seo.imagePath}`,
+                'logo': {
+                    '@type': 'ImageObject',
+                    'url': `${baseUrl}${seo.imagePath}`,
+                    'width': seo.imageSize,
+                    'height': seo.imageSize,
+                },
             },
         ],
     })

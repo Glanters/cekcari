@@ -29,6 +29,22 @@ export default class CrawlerFilesController {
             .send('User-agent: *\nDisallow: /\n')
     }
 
+    /**
+     * Deskripsi OpenSearch: browser memakainya untuk menambahkan carikan.id sebagai mesin pencari,
+     * sehingga pengunjung bisa mencari langsung dari bilah alamat.
+     */
+    async searchOpenSearch({ request, response, view }: HttpContext) {
+        const document = await view.render('opensearch', {
+            searchUrl: searchUrlOf(request.hostname() ?? ''),
+            name: seo.siteName,
+            description: `Cari situs dan halaman web Indonesia di ${seo.siteName}`,
+        })
+
+        return response
+            .header('Content-Type', 'application/opensearchdescription+xml; charset=UTF-8')
+            .send(document)
+    }
+
     // Hanya beranda yang layak diindeks; halaman hasil pencarian sengaja tidak dimasukkan.
     async searchSitemap({ request, response, view }: HttpContext) {
         const searchUrl = searchUrlOf(request.hostname() ?? '')

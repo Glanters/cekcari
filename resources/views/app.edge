@@ -12,6 +12,9 @@
         @if(site.googleSiteVerification)
             <meta name="google-site-verification" content="{{ site.googleSiteVerification }}">
         @end
+        @if(site.bingSiteVerification)
+            <meta name="msvalidate.01" content="{{ site.bingSiteVerification }}">
+        @end
 
         <meta property="og:type" content="website">
         <meta property="og:site_name" content="{{ site.name }}">
@@ -19,10 +22,16 @@
         <meta property="og:title" content="{{ page.title }}">
         <meta property="og:description" content="{{ page.description }}">
         <meta property="og:image" content="{{ site.imageUrl }}">
+        <meta property="og:image:type" content="image/png">
+        <meta property="og:image:width" content="{{ site.imageSize }}">
+        <meta property="og:image:height" content="{{ site.imageSize }}">
+        <meta property="og:image:alt" content="Logo {{ site.name }}">
         @if(page.canonical)
             <meta property="og:url" content="{{ page.canonical }}">
         @end
         <meta name="twitter:card" content="summary">
+        <meta name="twitter:title" content="{{ page.title }}">
+        <meta name="twitter:description" content="{{ page.description }}">
 
         @if(page.structuredData)
             {{-- JSON sudah di-escape (<, >, &) di controller, jadi aman ditulis mentah di dalam tag script. --}}
@@ -35,6 +44,8 @@
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
         <meta name="theme-color" content="#0b0b0a">
         @if(isInstallable)
+            {{-- Browser (Chrome, Firefox, Edge) bisa menambahkan carikan.id sebagai mesin pencari di bilah alamat. --}}
+            <link rel="search" type="application/opensearchdescription+xml" title="{{ site.name }}" href="/opensearch.xml">
             <link rel="manifest" href="/manifest.webmanifest">
             {{-- Safari iOS belum membaca semua isi manifest, jadi nama & gaya status bar ditegaskan lewat meta. --}}
             <meta name="mobile-web-app-capable" content="yes">

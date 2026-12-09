@@ -145,7 +145,8 @@ sudo docker pull karust/openserp && sudo docker rm -f openserp   # perbarui, lal
 5. **Nginx dan sertifikat:** `sudo bash deploy/setup-domain.sh`. Sertifikat diterbitkan ulang untuk domain
    baru, dan `www.cekcari.com` dialihkan 301 ke `https://cekcari.com`.
 6. **Google:** daftarkan `https://cekcari.com` di Google Search Console, isi `GOOGLE_SITE_VERIFICATION`,
-   jalankan ulang langkah 4, lalu kirim `https://cekcari.com/sitemap.xml`.
+   jalankan ulang langkah 4, lalu kirim `https://cekcari.com/sitemap.xml`. Lakukan hal yang sama di
+   Bing Webmaster Tools dengan `BING_SITE_VERIFICATION` (Bing juga dipakai DuckDuckGo dan Ecosia).
 
 Semua pengguna perlu masuk ulang di `https://panel.cekcari.com/masuk`, karena sesi terikat ke domain lama.
 
