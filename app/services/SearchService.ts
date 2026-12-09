@@ -142,15 +142,23 @@ export default class SearchService {
 
     /**
      * Skor = kecocokan data situs (judul, host, deskripsi) + kecocokan halaman hasil crawl terbaik + kecocokan tag.
+     *
+     * Isi teks halaman utama tidak ikut dicocokkan, hanya judul dan deskripsinya: halaman utama tidak
+     * pernah tampil sebagai halaman terkait, jadi situs akan muncul tanpa alasan yang terlihat. Ini juga
+     * menutup situs yang menempelkan menu toko online tersembunyi (mis. "Makanan Bayi") di beranda.
      */
     private fullTextQuery(keyword: string): DomainQuery {
         return this.baseQuery()
             .joinRaw(
                 'LEFT JOIN (' +
-                    `SELECT domain_id, max(ts_rank(search_vector, ${TS_QUERY})) AS page_rank FROM pages` +
-                    ` WHERE search_vector @@ ${TS_QUERY} GROUP BY domain_id` +
+                    `SELECT pages.domain_id, max(ts_rank(pages.search_vector, ${TS_QUERY})) AS page_rank FROM pages` +
+                    ' INNER JOIN domains AS page_domains ON page_domains.id = pages.domain_id' +
+                    ` WHERE pages.search_vector @@ ${TS_QUERY}` +
+                    " AND (pages.url NOT IN (page_domains.url, page_domains.url || '/')" +
+                    ` OR ts_filter(pages.search_vector, '{a,b}') @@ ${TS_QUERY})` +
+                    ' GROUP BY pages.domain_id' +
                     ') AS page_hits ON page_hits.domain_id = domains.id',
-                [keyword, keyword]
+                [keyword, keyword, keyword]
             )
             .joinRaw(
                 'LEFT JOIN (' +

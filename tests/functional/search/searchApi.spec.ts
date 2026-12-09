@@ -123,6 +123,37 @@ test.group('API pencarian', (group) => {
         )
     })
 
+    test('isi teks halaman utama tidak dicocokkan, judul halaman utama tetap dicocokkan', async ({
+        client,
+        assert,
+    }) => {
+        // Beranda yang menyalin menu toko online tersembunyi tidak boleh muncul untuk "makanan".
+        const stuffed = await createDomain({
+            url: 'https://togel-uji.test',
+            host: 'togel-uji.test',
+            title: 'Togel Uji Resmi',
+        })
+        await createPage(stuffed, {
+            url: 'https://togel-uji.test/',
+            title: 'Togel Uji Resmi',
+            content: 'Suplemen Makanan Makanan Bayi Makanan Ringan Daftar Togel',
+        })
+        const titled = await createDomain({ url: 'https://dapur.test', host: 'dapur.test' })
+        await createPage(titled, {
+            url: 'https://dapur.test/',
+            title: 'Dapur Makanan Nusantara',
+            content: 'Selamat datang',
+        })
+
+        const response = await search(client).get('/api/v1/search-results?q=makanan')
+
+        response.assertStatus(200)
+        assert.deepEqual(
+            (response.body().data.items as ResultItem[]).map((item) => item.host),
+            ['dapur.test']
+        )
+    })
+
     test('menemukan situs yang nama atau host-nya diawali kata kunci', async ({
         client,
         assert,

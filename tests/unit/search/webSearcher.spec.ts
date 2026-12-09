@@ -115,6 +115,45 @@ test.group('WebSearcher', () => {
         ])
     })
 
+    test('tanggal yang menempel di depan cuplikan dibuang', async ({ assert }) => {
+        const snippets = [
+            'Mar 28, 2025Selain rendang, ada gulai.',
+            '1 day agoHarga emas naik.',
+            'TodayInformasi harga terbaru.',
+            '28 Mei 2026 — Resep baru.',
+            '3 hari lalu Resep baru.',
+            'Today we cook rendang.',
+            'Kemarin sore hujan.',
+        ]
+        const searcher = new WebSearcher(
+            SETTINGS,
+            openSerpAnswer(
+                snippets.map((snippet, index) => ({
+                    title: `Hasil ${index}`,
+                    url: `https://hasil-${index}.example.com`,
+                    snippet,
+                }))
+            ),
+            memoryCache(),
+            NO_NAWALA
+        )
+
+        const outcome = await searcher.search('zzz')
+
+        assert.deepEqual(
+            outcome.results.map((result) => result.description),
+            [
+                'Selain rendang, ada gulai.',
+                'Harga emas naik.',
+                'Informasi harga terbaru.',
+                'Resep baru.',
+                'Resep baru.',
+                'Today we cook rendang.',
+                'Kemarin sore hujan.',
+            ]
+        )
+    })
+
     test('kata kunci yang sama memakai hasil tersimpan', async ({ assert }) => {
         let requestCount = 0
         const cache = memoryCache()

@@ -23,7 +23,7 @@ function recordClick() {
 }
 
 const plainTitle = computed(() => stripHighlightMarkers(props.result.title, props.markers.start, props.markers.end));
-const siteName = computed(() => siteNameOf(plainTitle.value, props.result.url));
+const siteName = computed(() => props.result.site_name ?? siteNameOf(plainTitle.value, props.result.url));
 const breadcrumb = computed(() => breadcrumbOf(props.result.url));
 
 function pathOf(url) {
@@ -46,7 +46,8 @@ function pathOf(url) {
         />
 
         <div class="flex items-center gap-3">
-            <DomainAvatar :logo-url="result.logo_url" :name="plainTitle" size="sm" is-round />
+            <!-- Huruf ikon mengikuti nama situs di sebelahnya, bukan kata pertama judul halaman. -->
+            <DomainAvatar :logo-url="result.logo_url" :name="siteName" size="sm" is-round />
             <div class="min-w-0 leading-tight">
                 <p class="truncate text-sm text-ink-900">{{ siteName }}</p>
                 <p class="truncate text-xs text-ink-500">{{ breadcrumb }}</p>

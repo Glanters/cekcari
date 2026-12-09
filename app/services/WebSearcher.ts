@@ -43,9 +43,27 @@ export type WebResult = {
 export type WebSearchOutcome = { isAvailable: boolean; results: WebResult[] }
 
 const RESULT_LIMIT = 10
-const CACHE_KEY_PREFIX = 'web-results:'
+// Naikkan versinya bila cara merapikan hasil berubah, supaya simpanan lama tidak ikut tampil.
+const CACHE_KEY_PREFIX = 'web-results:v2:'
 // Kata yang lebih pendek (mis. "di") terlalu sering muncul untuk disorot.
 const MIN_HIGHLIGHT_WORD_LENGTH = 2
+
+const MONTH_NAME = '(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?'
+// Mesin pencari menempelkan tanggal di depan cuplikan tanpa spasi, mis. "Mar 28, 2025Selain ..."
+// atau "1 day agoHarga ...". Tanggal lengkap dan "... ago/lalu" selalu dibuang; kata "Today" dan
+// sejenisnya hanya bila langsung menempel ke huruf besar, agar kalimat "Today we ..." tetap utuh.
+const LEADING_DATE = new RegExp(
+    '^(?:' +
+        `${MONTH_NAME} \\d{1,2}, \\d{4}` +
+        `|\\d{1,2} ${MONTH_NAME} \\d{4}` +
+        '|\\d+ (?:seconds?|minutes?|hours?|days?|weeks?|months?|years?) ago' +
+        '|\\d+ (?:detik|menit|jam|hari|minggu|bulan|tahun) (?:yang )?lalu' +
+        ')\\s*(?:[-–—·|]\\s*)?',
+    'iu'
+)
+// Tanpa flag i: dengan flag itu \p{Lu} ikut cocok dengan huruf kecil.
+const LEADING_DAY_WORD =
+    /^(?:[Tt]oday|[Yy]esterday|[Hh]ari ini|[Kk]emarin)(?:\s*[-–—·|]\s*|(?=\p{Lu}))/u
 
 export const openSerpTransport: WebSearchTransport = async ({ url, query, engines, timeoutMs }) => {
     const response = await axios.get<unknown>(url, {
@@ -93,6 +111,10 @@ function cleanText(value: string): string {
         .replaceAll(HIGHLIGHT_END, '')
         .replace(/\s+/gu, ' ')
         .trim()
+}
+
+function withoutLeadingDate(snippet: string): string {
+    return snippet.replace(LEADING_DATE, '').replace(LEADING_DAY_WORD, '')
 }
 
 /**
@@ -143,7 +165,9 @@ function webResultOf(entry: unknown, query: string): WebResult | null {
         url: url.href,
         host: url.hostname.toLowerCase(),
         description:
-            typeof entry.snippet === 'string' ? highlighted(cleanText(entry.snippet), query) : '',
+            typeof entry.snippet === 'string'
+                ? highlighted(withoutLeadingDate(cleanText(entry.snippet)), query)
+                : '',
     }
 }
 

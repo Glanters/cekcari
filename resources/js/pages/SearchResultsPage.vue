@@ -98,8 +98,14 @@ async function fetchWebResults() {
     try {
         const response = await http.get('/web-results', { params: { q: keyword.value } });
 
-        // Bentuk disamakan dengan hasil carikan.id agar bisa memakai ResultCard yang sama.
-        return response.data.data.items.map((item) => ({ ...item, logo_url: null, related_pages: [] }));
+        // Bentuk disamakan dengan hasil carikan.id agar bisa memakai ResultCard yang sama. Judul hasil web
+        // biasanya judul artikel ("Resep Rendang - Resep | ResepKoki"), jadi nama situsnya diambil dari host.
+        return response.data.data.items.map((item) => ({
+            ...item,
+            site_name: item.host.replace(/^www\./, ''),
+            logo_url: null,
+            related_pages: [],
+        }));
     } catch {
         // Hasil web hanya pelengkap: bila gagal, halaman tetap menampilkan saran pencarian.
         return [];
