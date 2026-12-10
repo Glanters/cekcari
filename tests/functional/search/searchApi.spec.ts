@@ -65,7 +65,7 @@ test.group('API pencarian', (group) => {
         assert.isNull(response.body().data.promoted ?? null)
     })
 
-    test('menemukan domain dari isi halaman hasil crawl beserta cuplikan bersorot', async ({
+    test('menemukan domain dari judul halaman hasil crawl beserta cuplikan bersorot', async ({
         client,
         assert,
     }) => {
@@ -76,7 +76,7 @@ test.group('API pencarian', (group) => {
         })
         await createPage(domain, {
             url: 'https://tokoku.com/wajan',
-            title: 'Wajan',
+            title: 'Wajan Keramik',
             content: 'Wajan anti lengket dengan lapisan keramik untuk memasak sehari-hari.',
         })
 
@@ -87,6 +87,34 @@ test.group('API pencarian', (group) => {
         assert.equal(first.id, Number(domain.id))
         assert.equal(first.related_pages[0].url, 'https://tokoku.com/wajan')
         assert.include(first.related_pages[0].snippet, `${HIGHLIGHT_START}keramik${HIGHLIGHT_END}`)
+    })
+
+    test('situs yang hanya menyebut kata kunci di deskripsi atau isi halaman tidak ditampilkan', async ({
+        client,
+        assert,
+    }) => {
+        // Menu link-in-bio dan halaman buku mimpi menyebut hampir semua kata umum.
+        await createDomain({
+            title: 'linetogel88 @ official.link',
+            host: 'official.link',
+            description: 'LOGIN DAFTAR TELEGRAM YOUTUBE BUKTI PEMBAYARAN',
+        })
+        const dreamBook = await createDomain({ title: 'LINETOGEL', host: 'line2807.test' })
+        await createPage(dreamBook, {
+            url: 'https://line2807.test/dream-book',
+            title: 'Buku Mimpi',
+            content: 'Tepung Kopi 3D 050 YouTube 3D 051',
+        })
+        await createDomain({ title: 'YouTube Downloader', host: 'unduhvideo.test' })
+
+        const youtube = await search(client).get('/api/v1/search-results?q=youtube&exact=true')
+        const kopi = await search(client).get('/api/v1/search-results?q=kopi&exact=true')
+
+        assert.deepEqual(
+            (youtube.body().data.items as ResultItem[]).map((item) => item.host),
+            ['unduhvideo.test']
+        )
+        assert.lengthOf(kopi.body().data.items, 0)
     })
 
     test('tidak mengulang halaman utama sebagai halaman terkait dan mengirim deskripsi utuh', async ({
@@ -186,7 +214,7 @@ test.group('API pencarian', (group) => {
         assert.isTrue(payload.is_fuzzy || payload.pagination.total === 0)
     })
 
-    test('situs yang namanya cocok tampil sebelum situs yang cocok hanya dari isi halamannya', async ({
+    test('situs yang namanya cocok tampil sebelum situs yang cocok hanya dari judul halamannya', async ({
         client,
         assert,
     }) => {
@@ -194,7 +222,7 @@ test.group('API pencarian', (group) => {
         for (const domain of pageOnlyDomains) {
             await createPage(domain, {
                 url: `https://${domain.host}/bonus`,
-                title: 'Bonus',
+                title: 'Bonus Jutawan',
                 content: 'Promo jutawan setiap hari.',
             })
         }

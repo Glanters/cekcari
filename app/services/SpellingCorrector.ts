@@ -15,12 +15,13 @@ const CORRECTION_TIMEOUT_MS = 2000
 const QUERY_CANCELED_CODE = '57014'
 
 /**
- * Kosakata = semua kata yang benar-benar ada di carikan.id: judul, alamat, dan deskripsi situs yang
- * masih terdaftar, serta tag-nya. Koreksi tidak pernah menyarankan kata yang tidak ada di situs mana pun.
+ * Kosakata = kata yang bisa memasukkan situs ke hasil: judul dan alamat situs yang masih terdaftar,
+ * serta tag-nya. Kata yang hanya ada di deskripsi tidak dipakai, karena koreksi ke kata itu tetap tidak
+ * menemukan situs apa pun (lihat SearchService).
  */
 const VOCABULARY_SQL = `
     SELECT word, nentry FROM ts_stat(
-        'SELECT search_vector FROM domains
+        'SELECT ts_filter(search_vector, ''{a,b}'') FROM domains
          WHERE deleted_at IS NULL AND nawala_status IS DISTINCT FROM ''blocked'''
     )
     UNION ALL

@@ -141,24 +141,21 @@ export default class SearchService {
     }
 
     /**
-     * Skor = kecocokan data situs (judul, host, deskripsi) + kecocokan halaman hasil crawl terbaik + kecocokan tag.
-     *
-     * Isi teks halaman utama tidak ikut dicocokkan, hanya judul dan deskripsinya: halaman utama tidak
-     * pernah tampil sebagai halaman terkait, jadi situs akan muncul tanpa alasan yang terlihat. Ini juga
-     * menutup situs yang menempelkan menu toko online tersembunyi (mis. "Makanan Bayi") di beranda.
+     * Situs hanya ikut bila kata kuncinya ada di nama situs (judul), alamat (host), tag, atau judul salah
+     * satu halamannya. Deskripsi dan isi halaman cukup menambah skor, tidak bisa memasukkan situs sendirian:
+     * menu link-in-bio ("... TELEGRAM YOUTUBE ...") dan halaman buku mimpi situs togel menyebut hampir
+     * semua kata umum, sehingga ratusan situs tak terkait muncul dan menutupi hasil web untuk "youtube"
+     * atau "kopi". Skor = kecocokan data situs + kecocokan halaman terbaik + kecocokan tag.
      */
     private fullTextQuery(keyword: string): DomainQuery {
         return this.baseQuery()
             .joinRaw(
                 'LEFT JOIN (' +
                     `SELECT pages.domain_id, max(ts_rank(pages.search_vector, ${TS_QUERY})) AS page_rank FROM pages` +
-                    ' INNER JOIN domains AS page_domains ON page_domains.id = pages.domain_id' +
-                    ` WHERE pages.search_vector @@ ${TS_QUERY}` +
-                    " AND (pages.url NOT IN (page_domains.url, page_domains.url || '/')" +
-                    ` OR ts_filter(pages.search_vector, '{a,b}') @@ ${TS_QUERY})` +
+                    ` WHERE ts_filter(pages.search_vector, '{a}') @@ ${TS_QUERY}` +
                     ' GROUP BY pages.domain_id' +
                     ') AS page_hits ON page_hits.domain_id = domains.id',
-                [keyword, keyword, keyword]
+                [keyword, keyword]
             )
             .joinRaw(
                 'LEFT JOIN (' +
@@ -170,7 +167,7 @@ export default class SearchService {
             )
             .where((query) => {
                 query
-                    .whereRaw(`domains.search_vector @@ ${TS_QUERY}`, [keyword])
+                    .whereRaw(`ts_filter(domains.search_vector, '{a,b}') @@ ${TS_QUERY}`, [keyword])
                     .orWhereNotNull('page_hits.domain_id')
                     .orWhereNotNull('tag_hits.domain_id')
             })
@@ -179,8 +176,8 @@ export default class SearchService {
                     `ts_rank(domains.search_vector, ${TS_QUERY})` +
                         ' + coalesce(page_hits.page_rank, 0) * 0.5' +
                         ' + coalesce(tag_hits.tag_matches, 0) * 0.3 AS score,' +
-                        // 0 = data situs sendiri (judul, host, deskripsi, tag) cocok; 1 = hanya isi halamannya.
-                        ` CASE WHEN domains.search_vector @@ ${TS_QUERY} OR tag_hits.domain_id IS NOT NULL` +
+                        // 0 = nama, alamat, atau tag situs cocok; 1 = hanya judul salah satu halamannya.
+                        ` CASE WHEN ts_filter(domains.search_vector, '{a,b}') @@ ${TS_QUERY} OR tag_hits.domain_id IS NOT NULL` +
                         ' THEN 0 ELSE 1 END AS match_tier',
                     [keyword, keyword]
                 )

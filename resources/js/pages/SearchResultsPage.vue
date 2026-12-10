@@ -26,7 +26,7 @@ const isFuzzy = ref(false);
 const correctedQuery = ref(null);
 const isLoading = ref(false);
 const errorMessage = ref('');
-// Hasil web luar, hanya diminta saat carikan.id tidak menemukan situs; tampil seperti hasil biasa.
+// Hasil web luar, disambung di bawah situs carikan.id pada halaman pertama dan tampil seperti hasil biasa.
 const webResults = ref([]);
 let latestRequestId = 0;
 
@@ -34,6 +34,7 @@ const keyword = computed(() => String(route.query.q ?? '').trim());
 const currentPage = computed(() => Math.max(1, Number.parseInt(route.query.halaman, 10) || 1));
 // "Cari ... saja": pengunjung meminta kata yang diketik apa adanya, tanpa koreksi salah ketik.
 const isExact = computed(() => route.query.persis === '1');
+const foundCount = computed(() => pagination.value.total + (promoted.value ? 1 : 0) + webResults.value.length);
 
 async function loadResults() {
     if (keyword.value === '') {
@@ -62,24 +63,37 @@ async function loadResults() {
         }
 
         const payload = response.data.data;
-        // Tetap dalam keadaan memuat sampai hasil web datang, supaya halaman tidak berkedip
-        // menampilkan "belum ada situs" lebih dulu.
-        const fallbackResults =
-            payload.items.length === 0 && !payload.promoted && currentPage.value === 1
-                ? await fetchWebResults()
-                : [];
+        const hasOwnResults = payload.items.length > 0 || payload.promoted !== null;
+        // Bila situs carikan.id masih ada di halaman berikutnya, pengunjung menelusuri itu dulu.
+        const needsWebResults = currentPage.value === 1 && (payload.pagination.last_page <= 1 || payload.is_fuzzy);
+        const webKeyword = payload.corrected_query ?? keyword.value;
+
+        // Tanpa situs carikan.id, tetap dalam keadaan memuat sampai hasil web datang supaya halaman
+        // tidak berkedip menampilkan "belum ada situs" lebih dulu.
+        const webItems = needsWebResults && !hasOwnResults ? await fetchWebResults(webKeyword) : [];
 
         if (requestId !== latestRequestId) {
             return;
         }
 
         results.value = payload.items;
-        webResults.value = fallbackResults;
+        webResults.value = webItems;
         pagination.value = payload.pagination;
         markers.value = payload.highlight;
         promoted.value = payload.promoted;
         isFuzzy.value = payload.is_fuzzy;
         correctedQuery.value = payload.corrected_query;
+        isLoading.value = false;
+
+        // Situs carikan.id langsung tampil; hasil web menyusul di bawahnya.
+        if (needsWebResults && hasOwnResults) {
+            const ownHosts = [...payload.items, payload.promoted].filter(Boolean).map((item) => bareHost(item.host));
+            const extraItems = await fetchWebResults(webKeyword);
+
+            if (requestId === latestRequestId) {
+                webResults.value = extraItems.filter((item) => !ownHosts.includes(bareHost(item.host)));
+            }
+        }
     } catch (error) {
         if (requestId === latestRequestId) {
             results.value = [];
@@ -94,15 +108,19 @@ async function loadResults() {
     }
 }
 
-async function fetchWebResults() {
+function bareHost(host) {
+    return host.toLowerCase().replace(/^www\./, '');
+}
+
+async function fetchWebResults(webKeyword) {
     try {
-        const response = await http.get('/web-results', { params: { q: keyword.value } });
+        const response = await http.get('/web-results', { params: { q: webKeyword } });
 
         // Bentuk disamakan dengan hasil carikan.id agar bisa memakai ResultCard yang sama. Judul hasil web
         // biasanya judul artikel ("Resep Rendang - Resep | ResepKoki"), jadi nama situsnya diambil dari host.
         return response.data.data.items.map((item) => ({
             ...item,
-            site_name: item.host.replace(/^www\./, ''),
+            site_name: bareHost(item.host),
             logo_url: null,
             related_pages: [],
         }));
@@ -182,19 +200,7 @@ watch(
                     </AppButton>
                 </div>
 
-                <template v-else-if="results.length === 0 && !promoted && webResults.length">
-                    <p class="text-sm text-ink-500" aria-live="polite">
-                        <span class="font-mono font-medium text-ink-700">{{ webResults.length.toLocaleString('id-ID') }}</span>
-                        situs ditemukan
-                    </p>
-                    <ol class="mt-2" aria-label="Hasil pencarian">
-                        <li v-for="result in webResults" :key="result.url">
-                            <ResultCard :result="result" :markers="markers" />
-                        </li>
-                    </ol>
-                </template>
-
-                <div v-else-if="results.length === 0 && !promoted" class="py-10">
+                <div v-else-if="results.length === 0 && !promoted && webResults.length === 0" class="py-10">
                     <p class="flex items-center gap-2 font-display text-xl font-semibold text-ink-900">
                         <SearchX class="size-5 text-ink-400" aria-hidden="true" />
                         Belum ada situs untuk “{{ keyword }}”
@@ -208,7 +214,7 @@ watch(
 
                 <template v-else>
                     <p class="text-sm text-ink-500" aria-live="polite">
-                        <span class="font-mono font-medium text-ink-700">{{ (pagination.total + (promoted ? 1 : 0)).toLocaleString('id-ID') }}</span>
+                        <span class="font-mono font-medium text-ink-700">{{ foundCount.toLocaleString('id-ID') }}</span>
                         situs ditemukan
                         <template v-if="pagination.last_page > 1">
                             · halaman {{ currentPage }} dari {{ pagination.last_page }}
@@ -241,7 +247,7 @@ watch(
                         </span>
                     </p>
 
-                    <p v-if="isFuzzy" class="mt-5 flex items-start gap-3 border-l-2 border-brand-400 pl-4 text-sm text-ink-700">
+                    <p v-if="isFuzzy && results.length > 0" class="mt-5 flex items-start gap-3 border-l-2 border-brand-400 pl-4 text-sm text-ink-700">
                         <Sparkles class="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
                         <span>
                             Tidak ada yang persis cocok dengan “{{ keyword }}”. Ini situs dengan nama yang mirip.
@@ -264,6 +270,9 @@ watch(
                     <ol class="mt-2" aria-label="Hasil pencarian">
                         <li v-for="result in results" :key="result.id">
                             <ResultCard :result="result" :markers="markers" is-tracked />
+                        </li>
+                        <li v-for="result in webResults" :key="result.url">
+                            <ResultCard :result="result" :markers="markers" />
                         </li>
                     </ol>
 
