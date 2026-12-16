@@ -137,6 +137,29 @@ pm2 logs cekcari-openserp --lines 50 --nostream   # log OpenSERP
 Memperbarui OpenSERP: cadangkan `config.yaml` bila sudah diubah, ekstrak arsip rilis baru ke `/opt/openserp`,
 kembalikan `config.yaml`, lalu `pm2 restart cekcari-openserp`.
 
+## 7. Aplikasi Android (APK)
+
+`https://carikan.id/unduh` mengunduh `public/downloads/carikan.apk`, yaitu Trusted Web Activity yang membuka
+carikan.id layar penuh. Android mencocokkan tanda tangan APK dengan `/.well-known/assetlinks.json`, yang isinya
+diambil dari `androidApp` di `config/cekcari.ts` (nama paket `id.carikan.app` dan sidik jari SHA-256 sertifikat).
+
+APK dibuat di komputer pengembang dengan [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap), di luar
+repository ini:
+
+- Proyek Android: `carikan-android/` (berisi `twa-manifest.json`).
+- Kunci tanda tangan: `carikan-android-keystore/` (`carikan-release.keystore` + `keystore-password.txt`).
+  **Jangan pernah dimasukkan ke git dan wajib dicadangkan**: tanpa kunci yang sama, APK baru tidak bisa
+  memperbarui aplikasi yang sudah terpasang di ponsel pengguna.
+
+Merilis versi baru:
+
+1. Di `carikan-android/twa-manifest.json`, naikkan `appVersionCode` (angka) dan `appVersionName`.
+2. Jalankan `bubblewrap update --skipVersionUpgrade`, lalu `bubblewrap build --skipPwaValidation` dengan
+   `BUBBLEWRAP_KEYSTORE_PASSWORD` dan `BUBBLEWRAP_KEY_PASSWORD` diisi dari `keystore-password.txt`.
+3. Salin `app-release-signed.apk` ke `public/downloads/carikan.apk`, commit, lalu deploy seperti biasa.
+
+Bila kuncinya diganti, perbarui juga `signingCertFingerprints` di `config/cekcari.ts`.
+
 ## Pindah domain (mis. dari server uji ke cekcari.com)
 
 1. **DNS:** buat A record `cekcari.com`, `www.cekcari.com`, dan `panel.cekcari.com` ke IP server.

@@ -33,6 +33,21 @@ export const seo = {
     isIndexingAllowed: env.get('SEO_ALLOW_INDEXING') ?? true,
 }
 
+/**
+ * Aplikasi Android (Trusted Web Activity) yang membungkus carikan.id. Sidik jari sertifikat tanda tangan
+ * bukan rahasia: Android mencocokkannya dengan /.well-known/assetlinks.json agar aplikasi tampil layar
+ * penuh tanpa bilah alamat. Kunci tanda tangannya sendiri disimpan di luar repository.
+ */
+export const androidApp = {
+    packageName: 'id.carikan.app',
+    signingCertFingerprints: [
+        '54:86:91:5A:AA:2B:23:E1:D5:40:C2:F2:9E:9C:A4:6F:27:29:DE:EF:32:8F:E2:6D:29:68:90:D1:16:39:9D:BC',
+    ],
+    // Relatif terhadap folder public/; dibuat ulang dengan Bubblewrap setiap rilis (lihat DEPLOY.md).
+    apkFile: 'downloads/carikan.apk',
+    downloadName: 'carikan.apk',
+}
+
 // Hari statistik (hari ini, 7 hari, 30 hari) mengikuti jam Indonesia, bukan jam server (UTC).
 export const statistics = {
     timezone: 'Asia/Jakarta',
@@ -48,7 +63,6 @@ export const crawler = {
     delayMs: env.get('CRAWLER_DELAY_MS') ?? 500,
     maxLogoBytes: 512 * 1024,
 }
-
 
 export const nawala = {
     apiUrl: env.get('NAWALA_API_URL') ?? '',

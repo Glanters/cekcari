@@ -7,14 +7,15 @@ const THIRTY_DAYS_SECONDS = 2_592_000
 /**
  * Cache-Control per jenis berkas di public/:
  * - Hasil build Vite memakai nama ber-hash, jadi isinya tidak pernah berubah: simpan setahun.
- * - manifest build dan service worker harus selalu diperiksa ulang, karena keduanya yang memberi tahu
- *   browser bahwa ada versi baru.
+ * - manifest build, service worker, dan APK harus selalu diperiksa ulang: nama berkasnya tetap walau
+ *   isinya berganti versi.
  * - Huruf jarang berganti dan namanya tetap; bila diganti, ganti juga nama berkasnya.
  */
 function cacheControlFor(filePath: string): string | null {
     const path = filePath.split(sep).join('/')
 
-    if (path.endsWith('/build/manifest.json') || path.endsWith('/sw.js')) {
+    // APK Android juga bernama tetap, padahal isinya berganti setiap rilis.
+    if (path.endsWith('/build/manifest.json') || path.endsWith('/sw.js') || path.endsWith('.apk')) {
         return 'no-cache'
     }
 

@@ -3,6 +3,7 @@ import { domains } from '#config/cekcari'
 
 const SpaPagesController = () => import('#controllers/SpaPagesController')
 const CrawlerFilesController = () => import('#controllers/CrawlerFilesController')
+const AndroidAppsController = () => import('#controllers/AndroidAppsController')
 
 /**
  * Rute catch-all dibatasi lewat segmen pertamanya, bukan lewat urutan pendaftaran: router mencocokkan
@@ -25,6 +26,8 @@ for (const host of domains.allSearch) {
             router.get('/', [SpaPagesController, 'searchHome'])
             router.get('/cari', [SpaPagesController, 'searchResults'])
             router.get('/pasang-aplikasi', [SpaPagesController, 'installGuide'])
+            router.get('/unduh', [AndroidAppsController, 'download'])
+            router.get('/.well-known/assetlinks.json', [AndroidAppsController, 'assetLinks'])
             router
                 .get('/:section', [SpaPagesController, 'searchNotFound'])
                 .where('section', SINGLE_SEGMENT)

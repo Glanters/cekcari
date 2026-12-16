@@ -83,7 +83,12 @@ const IPHONE_STEPS = [
 const QUESTIONS = [
     {
         question: 'Perlu unduh dari Play Store atau App Store?',
-        answer: 'Tidak. carikan.id dipasang langsung dari browser, ukurannya kecil, dan selalu versi terbaru.',
+        answer: 'Tidak. carikan.id dipasang langsung dari browser atau dari berkas APK di halaman ini, ukurannya kecil, dan isinya selalu versi terbaru.',
+    },
+    {
+        question: 'Muncul peringatan saat memasang APK?',
+        answer:
+            'Android meminta izin “Instal aplikasi tidak dikenal” untuk browser yang dipakai mengunduh; izinkan sekali. Play Protect bisa memberi peringatan karena aplikasi tidak berasal dari Play Store; pilih “Tetap instal”.',
     },
     {
         question: 'Pilihan “Instal aplikasi” atau “Tambah ke Layar Utama” tidak muncul?',
@@ -134,6 +139,33 @@ const TAB_TRIGGER_CLASSES =
                 </TabsList>
 
                 <TabsContent value="android" class="mt-8 focus-visible:outline-none">
+                    <div
+                        v-if="!isInstalled"
+                        class="mb-8 flex flex-col gap-4 rounded-2xl bg-ink-900 p-5 sm:flex-row sm:items-center"
+                    >
+                        <img
+                            src="/images/brand/cekcari-logo-128.png"
+                            alt=""
+                            width="128"
+                            height="128"
+                            class="size-12 shrink-0"
+                        />
+                        <p class="flex-1 text-sm leading-relaxed text-ink-300">
+                            <span class="block font-display text-base font-semibold text-ink-50">
+                                Unduh aplikasi Android
+                            </span>
+                            Berkas APK langsung dari carikan.id, tanpa Play Store.
+                        </p>
+                        <GoldButton href="/unduh" download="carikan.apk">
+                            <Download class="size-4" aria-hidden="true" />
+                            Unduh APK
+                        </GoldButton>
+                    </div>
+
+                    <p v-if="!isInstalled" class="mb-6 text-sm font-semibold text-ink-900">
+                        Atau pasang langsung dari browser:
+                    </p>
+
                     <div
                         v-if="canInstallDirectly"
                         class="mb-8 flex flex-col gap-3 rounded-2xl border border-brand-300/70 bg-brand-50 p-4 sm:flex-row sm:items-center"
