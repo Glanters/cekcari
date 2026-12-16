@@ -7,9 +7,13 @@ import GoldButton from '@/components/GoldButton.vue';
 import { deferredInstallPrompt, isRunningStandalone } from '@/lib/pwa';
 
 // Tab yang terbuka mengikuti ponsel pengunjung; pengunjung tetap bisa membuka tab lainnya.
-const isAppleDevice = /iPhone|iPad|iPod/i.test(window.navigator.userAgent);
+const userAgent = window.navigator.userAgent;
+const isAppleDevice = /iPhone|iPad|iPod/i.test(userAgent);
 const platform = ref(isAppleDevice ? 'iphone' : 'android');
 const isInstalled = isRunningStandalone();
+
+// APK hanya bisa dipasang di Android; di iPhone atau komputer tombol unduh hanya menghasilkan berkas yang tak terpakai.
+const canDownloadApk = /Android/i.test(userAgent) && !isInstalled;
 const siteAddress = window.location.host;
 
 const isInstalling = ref(false);
@@ -83,10 +87,11 @@ const IPHONE_STEPS = [
 const QUESTIONS = [
     {
         question: 'Perlu unduh dari Play Store atau App Store?',
-        answer: 'Tidak. carikan.id dipasang langsung dari browser atau dari berkas APK di halaman ini, ukurannya kecil, dan isinya selalu versi terbaru.',
+        answer: 'Tidak. carikan.id dipasang langsung dari browser (di Android juga bisa dari berkas APK), ukurannya kecil, dan isinya selalu versi terbaru.',
     },
     {
         question: 'Muncul peringatan saat memasang APK?',
+        isApkOnly: true,
         answer:
             'Android meminta izin “Instal aplikasi tidak dikenal” untuk browser yang dipakai mengunduh; izinkan sekali. Play Protect bisa memberi peringatan karena aplikasi tidak berasal dari Play Store; pilih “Tetap instal”.',
     },
@@ -100,6 +105,8 @@ const QUESTIONS = [
         answer: 'Tekan lama ikon carikan.id di layar utama, lalu pilih Hapus atau Uninstal, sama seperti aplikasi lain.',
     },
 ];
+
+const visibleQuestions = QUESTIONS.filter((item) => canDownloadApk || !item.isApkOnly);
 
 const TAB_TRIGGER_CLASSES =
     'flex h-11 flex-1 cursor-pointer items-center justify-center rounded-full font-display text-sm font-semibold text-ink-300 transition-colors hover:text-ink-50 data-[state=active]:bg-brand-300 data-[state=active]:text-ink-950';
@@ -140,7 +147,7 @@ const TAB_TRIGGER_CLASSES =
 
                 <TabsContent value="android" class="mt-8 focus-visible:outline-none">
                     <div
-                        v-if="!isInstalled"
+                        v-if="canDownloadApk"
                         class="mb-8 flex flex-col gap-4 rounded-2xl bg-ink-900 p-5 sm:flex-row sm:items-center"
                     >
                         <img
@@ -162,7 +169,7 @@ const TAB_TRIGGER_CLASSES =
                         </GoldButton>
                     </div>
 
-                    <p v-if="!isInstalled" class="mb-6 text-sm font-semibold text-ink-900">
+                    <p v-if="canDownloadApk" class="mb-6 text-sm font-semibold text-ink-900">
                         Atau pasang langsung dari browser:
                     </p>
 
@@ -231,7 +238,7 @@ const TAB_TRIGGER_CLASSES =
             <section class="mt-14 border-t border-ink-200/80 pt-10" aria-labelledby="questions-heading">
                 <h2 id="questions-heading" class="font-display text-xl font-semibold text-ink-900">Pertanyaan umum</h2>
                 <dl class="mt-5 flex flex-col gap-5">
-                    <div v-for="item in QUESTIONS" :key="item.question">
+                    <div v-for="item in visibleQuestions" :key="item.question">
                         <dt class="font-semibold text-ink-900">{{ item.question }}</dt>
                         <dd class="mt-1 text-sm leading-relaxed text-ink-600">{{ item.answer }}</dd>
                     </div>
