@@ -27,6 +27,8 @@ export const PERMISSIONS = {
     viewAllStatistics: 'statistics.view_all',
     // Membuat situs (grup link) dan membagikannya ke member.
     manageSites: 'sites.manage',
+    // Kata kunci yang pencariannya tidak mengambil hasil web OpenSERP.
+    manageBlockedKeywords: 'blocked_keywords.manage',
 } as const
 
 export type PermissionName = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

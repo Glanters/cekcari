@@ -214,6 +214,83 @@ test.group('API pencarian', (group) => {
         assert.isTrue(payload.is_fuzzy || payload.pagination.total === 0)
     })
 
+    test('menemukan situs yang nama, host, atau tag-nya memuat kata kunci, dengan atau tanpa spasi', async ({
+        client,
+        assert,
+    }) => {
+        const wordMatch = await createDomain({ title: 'Situs Toto Resmi', host: 'resmi.test' })
+        await createDomain({ title: 'DANATOTO Bandar', host: 'linklist.test' })
+        await createDomain({ title: 'Situs Hoki', host: 'patihtoto96.test' })
+        await createDomain({ title: 'TV TO TO', host: 'tv.test' })
+        const tagged = await createDomain({ title: 'Situs Nanas', host: 'nanas.test' })
+        await attachTag(tagged, 'nanastoto')
+        await createDomain({ title: 'Kopi Nusantara', host: 'kopinusantara.id' })
+
+        for (const keyword of ['toto', 'to%20to', 'TO-TO']) {
+            const response = await search(client).get(
+                `/api/v1/search-results?q=${keyword}&exact=true&seed=7`
+            )
+            const payload = response.body().data
+            const items = payload.items as ResultItem[]
+
+            assert.isFalse(payload.is_fuzzy, keyword)
+            assert.sameMembers(
+                items.map((item) => item.host),
+                ['resmi.test', 'linklist.test', 'patihtoto96.test', 'tv.test', 'nanas.test'],
+                keyword
+            )
+        }
+
+        // Kata utuh tetap di atas kecocokan di dalam kata.
+        for (const seed of [1, 2, 3, 4, 5]) {
+            const response = await search(client).get(`/api/v1/search-results?q=toto&seed=${seed}`)
+            const [first] = response.body().data.items as ResultItem[]
+
+            assert.equal(first.id, Number(wordMatch.id))
+        }
+    })
+
+    test('menampilkan situs yang memuat sebagian kata bila tidak ada yang memuat semuanya', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({ title: 'DANATOTO Bandar', host: 'linklist.test' })
+        await createDomain({ title: 'Situs Toto Resmi', host: 'resmi.test' })
+        await createDomain({ title: 'Kopi Nusantara', host: 'kopinusantara.id' })
+
+        const response = await search(client).get(
+            '/api/v1/search-results?q=mawar%20toto&exact=true'
+        )
+
+        response.assertStatus(200)
+        const payload = response.body().data
+        assert.isTrue(payload.is_partial)
+        assert.isFalse(payload.is_fuzzy)
+        assert.sameMembers(
+            (payload.items as ResultItem[]).map((item) => item.host),
+            ['linklist.test', 'resmi.test']
+        )
+
+        const fullMatch = await search(client).get('/api/v1/search-results?q=situs%20toto')
+        assert.isFalse(fullMatch.body().data.is_partial)
+        assert.sameMembers(
+            (fullMatch.body().data.items as ResultItem[]).map((item) => item.host),
+            ['resmi.test']
+        )
+    })
+
+    test('kata kunci rapat di bawah 4 huruf tidak dicari di dalam kata', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({ title: 'Laptopku', host: 'laptopku.test' })
+
+        const response = await search(client).get('/api/v1/search-results?q=top&exact=true')
+
+        const payload = response.body().data
+        assert.isTrue(payload.is_fuzzy || payload.pagination.total === 0)
+    })
+
     test('situs yang namanya cocok tampil sebelum situs yang cocok hanya dari judul halamannya', async ({
         client,
         assert,

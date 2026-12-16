@@ -8,9 +8,10 @@ const UserRolesController = () => import('#controllers/UserRolesController')
 const UserTwoFactorsController = () => import('#controllers/UserTwoFactorsController')
 const SecuritySettingsController = () => import('#controllers/SecuritySettingsController')
 const IpWhitelistEntriesController = () => import('#controllers/IpWhitelistEntriesController')
+const BlockedKeywordsController = () => import('#controllers/BlockedKeywordsController')
 
 /**
- * Khusus superadmin; izin (manage-users / manage-security) diperiksa di setiap controller.
+ * Khusus superadmin; izin (manage-users / manage-security / blocked_keywords.manage) diperiksa di setiap controller.
  */
 router
     .group(() => {
@@ -30,6 +31,11 @@ router
         router.post('ip-whitelist-entries', [IpWhitelistEntriesController, 'store'])
         router
             .delete('ip-whitelist-entries/:id', [IpWhitelistEntriesController, 'destroy'])
+            .where('id', router.matchers.number())
+        router.get('blocked-keywords', [BlockedKeywordsController, 'index'])
+        router.post('blocked-keywords', [BlockedKeywordsController, 'store'])
+        router
+            .delete('blocked-keywords/:id', [BlockedKeywordsController, 'destroy'])
             .where('id', router.matchers.number())
     })
     .prefix('/api/v1')

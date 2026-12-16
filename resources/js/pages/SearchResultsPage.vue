@@ -23,10 +23,11 @@ const pagination = ref({ page: 1, per_page: PER_PAGE, total: 0, last_page: 1 });
 const markers = ref({ start: '', end: '' });
 const promoted = ref(null);
 const isFuzzy = ref(false);
+const isPartial = ref(false);
 const correctedQuery = ref(null);
 const isLoading = ref(false);
 const errorMessage = ref('');
-// Hasil web luar, disambung di bawah situs carikan.id pada halaman pertama dan tampil seperti hasil biasa.
+// Hasil web luar, hanya bila carikan.id tidak punya situs yang berkaitan (atau hanya tebakan nama mirip).
 const webResults = ref([]);
 let latestRequestId = 0;
 
@@ -64,8 +65,10 @@ async function loadResults() {
 
         const payload = response.data.data;
         const hasOwnResults = payload.items.length > 0 || payload.promoted !== null;
-        // Bila situs carikan.id masih ada di halaman berikutnya, pengunjung menelusuri itu dulu.
-        const needsWebResults = currentPage.value === 1 && (payload.pagination.last_page <= 1 || payload.is_fuzzy);
+        // Situs carikan.id yang berkaitan (semua atau sebagian kata cocok) sudah cukup; nama mirip hanya
+        // tebakan, jadi hasil web tetap disambung di bawahnya. Kata blokir dari panel tidak pernah ke web.
+        const needsWebResults =
+            payload.allows_web_results && currentPage.value === 1 && (!hasOwnResults || payload.is_fuzzy);
         const webKeyword = payload.corrected_query ?? keyword.value;
 
         // Tanpa situs carikan.id, tetap dalam keadaan memuat sampai hasil web datang supaya halaman
@@ -82,6 +85,7 @@ async function loadResults() {
         markers.value = payload.highlight;
         promoted.value = payload.promoted;
         isFuzzy.value = payload.is_fuzzy;
+        isPartial.value = payload.is_partial;
         correctedQuery.value = payload.corrected_query;
         isLoading.value = false;
 
@@ -245,6 +249,11 @@ watch(
                                 saja
                             </span>
                         </span>
+                    </p>
+
+                    <p v-if="isPartial" class="mt-5 flex items-start gap-3 border-l-2 border-brand-400 pl-4 text-sm text-ink-700">
+                        <Sparkles class="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
+                        <span>Tidak ada situs yang memuat semua kata “{{ keyword }}”. Ini situs yang memuat sebagian katanya.</span>
                     </p>
 
                     <p v-if="isFuzzy && results.length > 0" class="mt-5 flex items-start gap-3 border-l-2 border-brand-400 pl-4 text-sm text-ink-700">

@@ -2,6 +2,7 @@ import db from '@adonisjs/lucid/services/db'
 import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import Domain from '#models/domain'
 import SpellingCorrector from '#services/SpellingCorrector'
+import { compactText } from '#support/compactText'
 import { type RelatedPage, distinctRelatedPages } from '#support/relatedPages'
 import { variantDescription, variantTitle } from '#support/resultTextVariants'
 
@@ -17,6 +18,9 @@ export const HIGHLIGHT_END = '⟧'
 const TS_QUERY =
     "to_tsquery('simple', regexp_replace(websearch_to_tsquery('simple', ?)::text," +
     String.raw` '''(([^'']|''''){3,})''', '''\1'':*', 'g'))`
+// Kata kunci yang dirapatkan lebih pendek dari ini tidak dicari di dalam kata: "web" atau "top" akan
+// cocok dengan terlalu banyak nama situs.
+const COMPACT_MIN_LENGTH = 4
 const FUZZY_THRESHOLD = 0.4
 // Jalan terakhir hanya menampilkan situs yang paling mirip, bukan semua situs yang kebetulan berbagi
 // satu kata umum (mis. ratusan situs bernama "togel ..." untuk pencarian "togel onlen").
@@ -43,6 +47,8 @@ export type SearchOutcome = {
     hits: SearchHit[]
     promoted: SearchHit | null
     isFuzzy: boolean
+    // Tidak ada situs yang memuat semua kata, jadi yang tampil situs yang memuat sebagian katanya.
+    isPartial: boolean
     // Kata kunci hasil koreksi salah ketik yang hasilnya sedang ditampilkan, atau null.
     correctedQuery: string | null
     pagination: { page: number; per_page: number; total: number; last_page: number }
@@ -61,16 +67,40 @@ export type SearchOptions = {
     allowCorrection?: boolean
 }
 
-// Kata pendek (mis. "di", "ke") terlalu banyak miripnya; dipakai hanya bila tidak ada kata lain.
-function fuzzyWords(keyword: string): string[] {
-    const words = (keyword.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, FUZZY_MAX_WORDS)
-    const meaningfulWords = words.filter((word) => word.length >= FUZZY_MIN_WORD_LENGTH)
+function keywordWords(keyword: string): string[] {
+    return (keyword.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, FUZZY_MAX_WORDS)
+}
 
-    if (meaningfulWords.length > 0) {
-        return meaningfulWords
+// Kata pendek (mis. "di", "ke") terlalu banyak miripnya; dipakai hanya bila tidak ada kata lain.
+function meaningfulWords(keyword: string): string[] {
+    return keywordWords(keyword).filter((word) => word.length >= FUZZY_MIN_WORD_LENGTH)
+}
+
+function fuzzyWords(keyword: string): string[] {
+    const meaningful = meaningfulWords(keyword)
+
+    if (meaningful.length > 0) {
+        return meaningful
     }
 
+    const words = keywordWords(keyword)
+
     return words.length > 0 ? words : [keyword]
+}
+
+/**
+ * Kata kunci tanpa spasi dan tanda baca, dalam huruf kecil: "to to", "TO-TO", dan "toto" sama-sama
+ * menjadi "toto". Null bila terlalu pendek untuk dicari di dalam kata.
+ */
+export function compactKeyword(keyword: string): string | null {
+    const compact = compactText(keyword)
+
+    return compact.length >= COMPACT_MIN_LENGTH ? compact : null
+}
+
+// Pasangan SQL untuk compactKeyword, agar "DANA TOTO" dan "danatoto.com" bisa dicocokkan dengan LIKE.
+function compactColumn(column: string): string {
+    return `regexp_replace(lower(${column}), '[^[:alnum:]]+', '', 'g')`
 }
 
 export default class SearchService {
@@ -93,9 +123,10 @@ export default class SearchService {
         let effectiveKeyword = keyword
         let correctedQuery: string | null = null
         let isFuzzy = false
+        let isPartial = false
 
-        // Tanpa hasil persis: coba koreksi salah ketik dulu (seperti mesin pencari umum), baru
-        // kemudian situs dengan nama mirip sebagai jalan terakhir.
+        // Tanpa hasil persis: coba koreksi salah ketik dulu (seperti mesin pencari umum), lalu situs
+        // dengan nama mirip, lalu situs yang memuat sebagian kata sebagai jalan terakhir.
         if (!(await this.hasAny(matches))) {
             const corrected =
                 options.allowCorrection === false ? null : await this.corrector.correct(keyword)
@@ -106,8 +137,19 @@ export default class SearchService {
                 effectiveKeyword = corrected
                 correctedQuery = corrected
             } else {
-                matches = this.fuzzyQuery(keyword)
-                isFuzzy = true
+                const fuzzyMatches = this.fuzzyQuery(keyword)
+                const related = (await this.hasAny(fuzzyMatches))
+                    ? null
+                    : this.relatedQuery(keyword)
+
+                if (related && (await this.hasAny(related.matches))) {
+                    matches = related.matches
+                    effectiveKeyword = related.keyword
+                    isPartial = true
+                } else {
+                    matches = fuzzyMatches
+                    isFuzzy = true
+                }
             }
         }
 
@@ -130,6 +172,7 @@ export default class SearchService {
             hits: promoted ? hits.slice(0, -1) : hits,
             promoted: promoted ? hits[hits.length - 1] : null,
             isFuzzy,
+            isPartial,
             correctedQuery,
             pagination: {
                 page: paginator.currentPage,
@@ -146,8 +189,32 @@ export default class SearchService {
      * menu link-in-bio ("... TELEGRAM YOUTUBE ...") dan halaman buku mimpi situs togel menyebut hampir
      * semua kata umum, sehingga ratusan situs tak terkait muncul dan menutupi hasil web untuk "youtube"
      * atau "kopi". Skor = kecocokan data situs + kecocokan halaman terbaik + kecocokan tag.
+     *
+     * Nama, alamat, dan tag juga dicocokkan tanpa spasi di dalam kata (lihat compactKeyword), sehingga
+     * "toto" maupun "to to" menemukan DANATOTO dan linetoto.com. Kecocokan ini ditaruh di bawah kecocokan
+     * kata utuh, karena "line" juga ada di dalam setiap "Online".
      */
-    private fullTextQuery(keyword: string): DomainQuery {
+    private fullTextQuery(keyword: string, containedTerms: string[] = [keyword]): DomainQuery {
+        const patterns = containedTerms
+            .map(compactKeyword)
+            .filter((compact) => compact !== null)
+            .map((compact) => `%${compact}%`)
+        const domainContains =
+            patterns.length === 0
+                ? 'false'
+                : `(${patterns
+                      .map(
+                          () =>
+                              `${compactColumn('domains.title')} LIKE ? OR ${compactColumn('domains.host')} LIKE ?`
+                      )
+                      .join(' OR ')})`
+        const domainContainsBindings = patterns.flatMap((pattern) => [pattern, pattern])
+        const tagContains =
+            patterns.length === 0
+                ? 'false'
+                : `(${patterns.map(() => `${compactColumn('tags.name')} LIKE ?`).join(' OR ')})`
+        const nameMatch = `ts_filter(domains.search_vector, '{a,b}') @@ ${TS_QUERY}`
+
         return this.baseQuery()
             .joinRaw(
                 'LEFT JOIN (' +
@@ -159,15 +226,18 @@ export default class SearchService {
             )
             .joinRaw(
                 'LEFT JOIN (' +
-                    'SELECT domain_tag.domain_id, count(*) AS tag_matches FROM domain_tag' +
-                    ' INNER JOIN tags ON tags.id = domain_tag.tag_id' +
-                    ` WHERE to_tsvector('simple', tags.name) @@ ${TS_QUERY} GROUP BY domain_tag.domain_id` +
+                    'SELECT domain_tag.domain_id,' +
+                    ` count(*) FILTER (WHERE to_tsvector('simple', tags.name) @@ ${TS_QUERY}) AS tag_matches` +
+                    ' FROM domain_tag INNER JOIN tags ON tags.id = domain_tag.tag_id' +
+                    ` WHERE to_tsvector('simple', tags.name) @@ ${TS_QUERY} OR ${tagContains}` +
+                    ' GROUP BY domain_tag.domain_id' +
                     ') AS tag_hits ON tag_hits.domain_id = domains.id',
-                [keyword]
+                [keyword, keyword, ...patterns]
             )
             .where((query) => {
                 query
-                    .whereRaw(`ts_filter(domains.search_vector, '{a,b}') @@ ${TS_QUERY}`, [keyword])
+                    .whereRaw(nameMatch, [keyword])
+                    .orWhereRaw(domainContains, domainContainsBindings)
                     .orWhereNotNull('page_hits.domain_id')
                     .orWhereNotNull('tag_hits.domain_id')
             })
@@ -176,12 +246,31 @@ export default class SearchService {
                     `ts_rank(domains.search_vector, ${TS_QUERY})` +
                         ' + coalesce(page_hits.page_rank, 0) * 0.5' +
                         ' + coalesce(tag_hits.tag_matches, 0) * 0.3 AS score,' +
-                        // 0 = nama, alamat, atau tag situs cocok; 1 = hanya judul salah satu halamannya.
-                        ` CASE WHEN ts_filter(domains.search_vector, '{a,b}') @@ ${TS_QUERY} OR tag_hits.domain_id IS NOT NULL` +
-                        ' THEN 0 ELSE 1 END AS match_tier',
-                    [keyword, keyword]
+                        // 0 = kata di nama, alamat, atau tag cocok; 1 = cocok di dalam kata saja;
+                        // 2 = hanya judul salah satu halamannya.
+                        ` CASE WHEN ${nameMatch} OR tag_hits.tag_matches > 0 THEN 0` +
+                        ` WHEN ${domainContains} OR tag_hits.domain_id IS NOT NULL THEN 1` +
+                        ' ELSE 2 END AS match_tier',
+                    [keyword, keyword, ...domainContainsBindings]
                 )
             )
+    }
+
+    /**
+     * Situs yang memuat salah satu kata, mis. "mawar toto" menampilkan situs toto bila tidak ada situs
+     * "mawar toto". Hanya untuk dua kata bermakna atau lebih; satu kata sudah dicoba oleh pencarian persis.
+     */
+    private relatedQuery(keyword: string): { matches: DomainQuery; keyword: string } | null {
+        const words = meaningfulWords(keyword)
+
+        if (words.length < 2) {
+            return null
+        }
+
+        // websearch_to_tsquery membaca "or" sebagai ATAU, sehingga sorotan juga menandai setiap kata.
+        const anyWord = words.join(' or ')
+
+        return { matches: this.fullTextQuery(anyWord, words), keyword: anyWord }
     }
 
     // Dipakai bila pencarian persis tidak menemukan apa pun, misalnya karena salah ketik.

@@ -54,6 +54,12 @@ const routes = [
                 component: () => import('@/pages/SecuritySettingPage.vue'),
                 meta: { title: 'Keamanan', requiresSuperadmin: true },
             },
+            {
+                path: 'kata-blokir',
+                name: 'blocked-keywords',
+                component: () => import('@/pages/BlockedKeywordPage.vue'),
+                meta: { title: 'Kata blokir', requiresSuperadmin: true },
+            },
         ],
     },
     {

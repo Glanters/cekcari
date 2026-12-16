@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { BarChart3, FolderOpen, Globe, LogOut, ShieldCheck, Users } from 'lucide-vue-next';
+import { Ban, BarChart3, FolderOpen, Globe, LogOut, ShieldCheck, Users } from 'lucide-vue-next';
 import AppLogo from '@/components/AppLogo.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
@@ -19,6 +19,7 @@ const NAV_ITEMS = [
     { label: 'Situs', icon: FolderOpen, to: { name: 'sites.index' }, section: 'sites.', isSuperadminOnly: true },
     { label: 'Pengguna', icon: Users, to: { name: 'users.index' }, section: 'users.', isSuperadminOnly: true },
     { label: 'Keamanan', icon: ShieldCheck, to: { name: 'security' }, section: 'security', isSuperadminOnly: true },
+    { label: 'Kata blokir', icon: Ban, to: { name: 'blocked-keywords' }, section: 'blocked-keywords', isSuperadminOnly: true },
 ];
 
 const visibleNavItems = computed(() => NAV_ITEMS.filter((item) => !item.isSuperadminOnly || authStore.isSuperadmin));
@@ -70,7 +71,7 @@ async function logout() {
                         :title="item.label"
                     >
                         <component :is="item.icon" class="size-4" aria-hidden="true" />
-                        <!-- Lima menu superadmin baru muat berlabel di samping logo dan keterangannya pada layar xl; di bawahnya cukup ikon. -->
+                        <!-- Enam menu superadmin baru muat berlabel di samping logo dan keterangannya pada layar xl; di bawahnya cukup ikon. -->
                         <span class="hidden whitespace-nowrap xl:inline">{{ item.label }}</span>
                     </RouterLink>
                 </nav>

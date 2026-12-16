@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import WebSearcher from '#services/WebSearcher'
+import { isWebSearchBlocked } from '#services/blockedKeywords'
 import { HIGHLIGHT_END, HIGHLIGHT_START } from '#services/SearchService'
 import { searchMessages, webResultsValidator } from '#validators/searchValidator'
 import { success } from '#support/apiResponse'
@@ -17,12 +18,25 @@ export default class WebResultsController {
         const input = await ctx.request.validateUsing(webResultsValidator, {
             messagesProvider: searchMessages(),
         })
+        const highlight = { start: HIGHLIGHT_START, end: HIGHLIGHT_END }
+
+        // Halaman hasil sudah tidak meminta hasil web untuk kata blokir; ini menahan pemanggil API langsung.
+        if (await isWebSearchBlocked([input.q])) {
+            return success(ctx, 'Hasil web tidak ditampilkan untuk kata kunci ini', {
+                items: [],
+                is_available: true,
+                is_blocked: true,
+                highlight,
+            })
+        }
+
         const outcome = await this.webSearcher.search(input.q)
 
         return success(ctx, 'Hasil web berhasil diambil', {
             items: outcome.results,
             is_available: outcome.isAvailable,
-            highlight: { start: HIGHLIGHT_START, end: HIGHLIGHT_END },
+            is_blocked: false,
+            highlight,
         })
     }
 }
