@@ -33,7 +33,11 @@ export default class WebResultsController {
         const outcome = await this.webSearcher.search(input.q)
 
         return success(ctx, 'Hasil web berhasil diambil', {
-            items: outcome.results,
+            // Ikon dicari terpisah per situs (lihat SiteIconsController) agar hasil web tidak menunggu.
+            items: outcome.results.map((result) => ({
+                ...result,
+                logo_url: `/api/v1/site-icons/${encodeURIComponent(result.host)}`,
+            })),
             is_available: outcome.isAvailable,
             is_blocked: false,
             highlight,

@@ -58,6 +58,7 @@ test.group('API hasil web luar', (group) => {
                         url: 'https://kopiluar.example.com/',
                         host: 'kopiluar.example.com',
                         description: 'Toko ⟦kopi⟧',
+                        logo_url: '/api/v1/site-icons/kopiluar.example.com',
                     },
                 ],
             },
