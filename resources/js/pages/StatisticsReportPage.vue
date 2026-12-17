@@ -485,7 +485,6 @@ onMounted(async () => {
                             <tr>
                                 <th scope="col" class="w-10 px-3 py-2 text-right font-medium">No.</th>
                                 <th scope="col" class="px-3 py-2 font-medium">Situs</th>
-                                <th v-if="canViewAll" scope="col" class="px-3 py-2 font-medium">Pengelola</th>
                                 <th scope="col" class="px-3 py-2 text-right font-medium">Klik</th>
                                 <th scope="col" class="px-3 py-2 text-right font-medium">Pengunjung</th>
                                 <th scope="col" class="px-3 py-2 text-right font-medium">Porsi klik</th>
@@ -497,9 +496,6 @@ onMounted(async () => {
                                 <td class="px-3 py-2">
                                     <p class="font-medium">{{ site.name }}</p>
                                     <p class="text-xs break-all text-ink-500">{{ siteSummary(site) }}</p>
-                                </td>
-                                <td v-if="canViewAll" class="px-3 py-2 text-ink-700">
-                                    {{ site.managers.map((manager) => manager.name).join(', ') || '–' }}
                                 </td>
                                 <td class="px-3 py-2 text-right font-mono font-semibold tabular-nums">{{ formatNumber(site.clicks) }}</td>
                                 <td class="px-3 py-2 text-right font-mono tabular-nums">{{ formatNumber(site.unique_clicks) }}</td>
