@@ -158,12 +158,13 @@ function wordColumn(column: string): string {
 }
 
 /**
- * Pola regex untuk wordColumn: kata kunci di dalam satu kata ("toto" di DANATOTO), atau mulai di awal
- * kata lalu boleh melewati spasi ("situstoto" di "Situs Toto"). Potongan ujung satu kata yang tersambung
- * ke kata berikutnya tidak dihitung: "Terpercaya Menuju" bukan "ayam" walau tanpa spasi memuat "ayam".
+ * Pola regex untuk wordColumn: kata kunci di dalam satu kata ("toto" di DANATOTO), atau kata-kata utuh
+ * yang ditulis tanpa spasi ("situstoto" di "Situs Toto"): mulai di awal kata dan berakhir di ujung kata.
+ * Potongan kata di kedua sisi spasi tidak dihitung: "Terpercaya Menuju" bukan "ayam" dan
+ * "Togel Online" bukan "togelon", walau tanpa spasi memuatnya.
  */
 export function containedWordPattern(compact: string): string {
-    return `${compact}|(^|[[:space:]])${[...compact].join('[[:space:]]*')}`
+    return `${compact}|(^|[[:space:]])${[...compact].join('[[:space:]]*')}([[:space:]]|$)`
 }
 
 export default class SearchService {

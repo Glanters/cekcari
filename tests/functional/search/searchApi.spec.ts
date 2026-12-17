@@ -272,11 +272,29 @@ test.group('API pencarian', (group) => {
         const tagResponse = await search(client).get('/api/v1/search-results?q=yamen&exact=true')
         assert.lengthOf(tagResponse.body().data.items, 0)
 
-        // Mulai di awal kata tetap boleh melewati spasi.
+        // Kata-kata utuh yang ditulis tanpa spasi tetap cocok.
         const joined = await search(client).get('/api/v1/search-results?q=ayamkampung&exact=true')
         assert.deepEqual(
             (joined.body().data.items as ResultItem[]).map((item) => item.id),
             [Number(across.id)]
+        )
+    })
+
+    test('awal kata berikutnya yang terpotong tidak dianggap cocok', async ({ client, assert }) => {
+        // "Bandar Togel Online" tanpa spasi memuat "togelon", tetapi bukan situs TOGELON.
+        await createDomain({
+            title: 'DANATOTO Bandar Togel Online Terlengkap',
+            host: 'danatoto.test',
+        })
+        const brand = await createDomain({ title: 'TOGELON Situs Resmi', host: 'resmi.test' })
+        const spaced = await createDomain({ title: 'Togel On Resmi', host: 'spasi.test' })
+
+        const response = await search(client).get('/api/v1/search-results?q=togelon&exact=true')
+
+        response.assertStatus(200)
+        assert.sameMembers(
+            (response.body().data.items as ResultItem[]).map((item) => item.id),
+            [Number(brand.id), Number(spaced.id)]
         )
     })
 
