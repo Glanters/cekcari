@@ -233,3 +233,21 @@
         @apply bg-brand-200 text-ink-900;
     }
 }
+
+/* Warna latar (kepala tabel, penanda) tetap ikut tercetak di laporan PDF walau "grafik latar" dimatikan. */
+@utility print-exact {
+    print-color-adjust: exact;
+}
+
+/* Laporan PDF dicetak lewat jendela cetak browser: kertas A4 dengan nomor halaman di kaki. */
+@page {
+    size: A4;
+    margin: 14mm 12mm 16mm;
+
+    @bottom-right {
+        content: 'Halaman ' counter(page) ' dari ' counter(pages);
+        font-family: 'DM Sans', ui-sans-serif, sans-serif;
+        font-size: 8pt;
+        color: var(--color-ink-500);
+    }
+}

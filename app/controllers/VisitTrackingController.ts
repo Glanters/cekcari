@@ -2,7 +2,11 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import VisitTracker from '#services/VisitTracker'
 import { failure, success } from '#support/apiResponse'
-import { trackClickValidator, trackVisitValidator } from '#validators/statisticsValidator'
+import {
+    trackAppEventValidator,
+    trackClickValidator,
+    trackVisitValidator,
+} from '#validators/statisticsValidator'
 
 /**
  * Pencatatan kunjungan dan klik dari halaman pencarian publik. Tidak memakai sesi atau cookie;
@@ -26,5 +30,12 @@ export default class VisitTrackingController {
         return isRecorded
             ? success(ctx, 'Klik dicatat')
             : failure(ctx, 'Situs tidak ditemukan.', {}, 404)
+    }
+
+    async storeAppEvent(ctx: HttpContext) {
+        const payload = await ctx.request.validateUsing(trackAppEventValidator)
+        await this.tracker.recordAppEvent(payload.event, payload.visitor_id)
+
+        return success(ctx, 'Peristiwa aplikasi dicatat')
     }
 }

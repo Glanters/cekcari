@@ -4,8 +4,25 @@ import { statistics } from '#config/cekcari'
 import type User from '#models/user'
 import { whereAccessibleTo } from '#services/domainAccess'
 
-export const STATISTICS_RANGES = ['today', '7d', '30d', 'all'] as const
+export const STATISTICS_RANGES = ['today', 'yesterday', '7d', '30d', 'all'] as const
 export type StatisticsRange = (typeof STATISTICS_RANGES)[number]
+
+// Batas tanggal pilihan sendiri: setahun sudah cukup untuk rekap, dan grafik harian tetap terbaca.
+export const MAX_PERIOD_DAYS = 366
+
+export const DATE_FORMAT = 'yyyy-MM-dd'
+
+/**
+ * Kedua ujung berupa pukul 00.00 waktu Indonesia dan sama-sama ikut dihitung.
+ */
+export type StatisticsPeriod = { from: DateTime; to: DateTime }
+
+// Unduhan APK tidak punya ID pengunjung (visitor_key kosong), jadi yang dijumlahkan adalah kejadiannya.
+const APP_TOTAL_COLUMNS = [
+    db.raw(`coalesce(sum(occurrences) FILTER (WHERE event = 'apk_download'), 0) as apk_downloads`),
+    db.raw(`count(DISTINCT visitor_key) FILTER (WHERE event = 'app_install') as app_installs`),
+    db.raw(`count(DISTINCT visitor_key) FILTER (WHERE event = 'app_open') as app_users`),
+]
 
 export type DomainClickRow = {
     id: number
@@ -20,22 +37,66 @@ export type DomainClickRow = {
     unique_clicks: number
 }
 
+export type DailyRecapRow = {
+    date: string
+    visitors: number | null
+    visits: number | null
+    clicks: number
+    unique_clicks: number
+    // Empat angka di bawah ini bersifat menyeluruh (bukan per situs), jadi hanya untuk superadmin.
+    searches: number | null
+    apk_downloads: number | null
+    app_installs: number | null
+    app_users: number | null
+}
+
+export type KeywordRow = { keyword: string; searches: number; unmatched_searches: number }
+
+export type AppTotals = { apk_downloads: number; app_installs: number; app_users: number }
+
+export function today(now = DateTime.now()): DateTime {
+    return now.setZone(statistics.timezone).startOf('day')
+}
+
 /**
- * Awal rentang dihitung pada pukul 00.00 waktu Indonesia; "7 hari" berarti hari ini dan 6 hari sebelumnya.
+ * Tanggal "YYYY-MM-DD" dibaca sebagai hari di waktu Indonesia; null bila bukan tanggal yang ada.
  */
-export function rangeStart(range: StatisticsRange, now = DateTime.now()): DateTime | null {
-    const today = now.setZone(statistics.timezone).startOf('day')
+export function parseCalendarDate(value: string): DateTime | null {
+    const date = DateTime.fromFormat(value, DATE_FORMAT, { zone: statistics.timezone })
+
+    return date.isValid ? date : null
+}
+
+/**
+ * Rentang siap pakai; "7 hari" berarti hari ini dan 6 hari sebelumnya. "all" tidak punya awal tetap
+ * dan dihitung dari data (lihat StatisticsService.resolvePeriod).
+ */
+export function presetPeriod(
+    range: Exclude<StatisticsRange, 'all'>,
+    now = DateTime.now()
+): StatisticsPeriod {
+    const current = today(now)
 
     switch (range) {
         case 'today':
-            return today
+            return { from: current, to: current }
+        case 'yesterday':
+            return { from: current.minus({ days: 1 }), to: current.minus({ days: 1 }) }
         case '7d':
-            return today.minus({ days: 6 })
+            return { from: current.minus({ days: 6 }), to: current }
         case '30d':
-            return today.minus({ days: 29 })
-        case 'all':
-            return null
+            return { from: current.minus({ days: 29 }), to: current }
     }
+}
+
+export function periodDays(period: StatisticsPeriod): string[] {
+    const days: string[] = []
+
+    for (let day = period.from; day <= period.to; day = day.plus({ days: 1 })) {
+        days.push(day.toFormat(DATE_FORMAT))
+    }
+
+    return days
 }
 
 /**
@@ -43,11 +104,29 @@ export function rangeStart(range: StatisticsRange, now = DateTime.now()): DateTi
  * (di situs yang dibagikan kepadanya, atau link lamanya sendiri).
  */
 export default class StatisticsService {
-    async visitorTotals(range: StatisticsRange): Promise<{ unique: number; visits: number }> {
-        const start = rangeStart(range)
-        const row = await db
-            .from('site_visits')
-            .if(start !== null, (query) => query.where('visited_on', '>=', start!.toISODate()!))
+    async resolvePeriod(input: {
+        range?: StatisticsRange
+        from?: string
+        to?: string
+    }): Promise<StatisticsPeriod> {
+        const from = input.from ? parseCalendarDate(input.from) : null
+        const to = input.to ? parseCalendarDate(input.to) : null
+
+        if (from && to) {
+            return { from, to }
+        }
+
+        const range = input.range ?? '7d'
+
+        if (range !== 'all') {
+            return presetPeriod(range)
+        }
+
+        return { from: (await this.firstRecordedDay()) ?? today(), to: today() }
+    }
+
+    async visitorTotals(period: StatisticsPeriod): Promise<{ unique: number; visits: number }> {
+        const row = await this.visitsIn(period)
             .select(
                 db.raw('count(distinct visitor_key) as unique_visitors'),
                 db.raw('coalesce(sum(views), 0) as visits')
@@ -59,15 +138,9 @@ export default class StatisticsService {
 
     async clickTotals(
         viewer: User | null,
-        range: StatisticsRange
+        period: StatisticsPeriod
     ): Promise<{ total: number; unique: number }> {
-        const start = rangeStart(range)
-        const row = await db
-            .from('domain_clicks as c')
-            .join('domains as d', 'd.id', 'c.domain_id')
-            .whereNull('d.deleted_at')
-            .if(viewer !== null, (query) => whereAccessibleTo(query, viewer!, 'd'))
-            .if(start !== null, (query) => query.where('c.clicked_at', '>=', start!.toJSDate()))
+        const row = await this.clicksIn(viewer, period)
             .select(
                 db.raw('count(*) as total_clicks'),
                 db.raw('count(distinct c.visitor_key) as unique_clicks')
@@ -78,15 +151,149 @@ export default class StatisticsService {
     }
 
     /**
+     * Satu baris untuk setiap tanggal dalam periode, termasuk hari tanpa kunjungan atau klik,
+     * supaya grafik dan rekap tidak melompati tanggal. Angka pengunjung null bila viewer tidak boleh melihatnya.
+     */
+    async dailyRecap(
+        viewer: User | null,
+        period: StatisticsPeriod,
+        includeVisitors: boolean
+    ): Promise<DailyRecapRow[]> {
+        const clickDay = `to_char(c.clicked_at AT TIME ZONE '${statistics.timezone}', 'YYYY-MM-DD')`
+        const none = Promise.resolve([] as Record<string, string>[])
+
+        const [visitRows, clickRows, searchRows, appRows] = await Promise.all([
+            includeVisitors
+                ? this.visitsIn(period)
+                      .groupBy('visited_on')
+                      .select(
+                          db.raw(`to_char(visited_on, 'YYYY-MM-DD') as day`),
+                          db.raw('count(*) as visitors'),
+                          db.raw('sum(views) as visits')
+                      )
+                : none,
+            this.clicksIn(viewer, period)
+                .groupByRaw(clickDay)
+                .select(
+                    db.raw(`${clickDay} as day`),
+                    db.raw('count(*) as clicks'),
+                    db.raw('count(distinct c.visitor_key) as unique_clicks')
+                ),
+            includeVisitors
+                ? this.keywordsIn(period)
+                      .groupBy('searched_on')
+                      .select(
+                          db.raw(`to_char(searched_on, 'YYYY-MM-DD') as day`),
+                          db.raw('sum(searches) as searches')
+                      )
+                : none,
+            includeVisitors
+                ? this.appEventsIn(period)
+                      .groupBy('occurred_on')
+                      .select(
+                          db.raw(`to_char(occurred_on, 'YYYY-MM-DD') as day`),
+                          ...APP_TOTAL_COLUMNS
+                      )
+                : none,
+        ])
+
+        const byDay = (rows: Record<string, string>[]) => new Map(rows.map((row) => [row.day, row]))
+        const visitsByDay = byDay(visitRows)
+        const clicksByDay = byDay(clickRows)
+        const searchesByDay = byDay(searchRows)
+        const appByDay = byDay(appRows)
+        const countOf = (row: Record<string, string> | undefined, key: string) =>
+            includeVisitors ? Number(row?.[key] ?? 0) : null
+
+        return periodDays(period).map((date) => {
+            const click = clicksByDay.get(date)
+
+            return {
+                date,
+                visitors: countOf(visitsByDay.get(date), 'visitors'),
+                visits: countOf(visitsByDay.get(date), 'visits'),
+                clicks: Number(click?.clicks ?? 0),
+                unique_clicks: Number(click?.unique_clicks ?? 0),
+                searches: countOf(searchesByDay.get(date), 'searches'),
+                apk_downloads: countOf(appByDay.get(date), 'apk_downloads'),
+                app_installs: countOf(appByDay.get(date), 'app_installs'),
+                app_users: countOf(appByDay.get(date), 'app_users'),
+            }
+        })
+    }
+
+    /**
+     * Kata kunci paling sering dicari. unmatchedOnly: kata kunci yang dicari tetapi tidak menemukan situs
+     * carikan.id, sebagai petunjuk situs apa yang perlu ditambahkan.
+     */
+    async topKeywords(
+        period: StatisticsPeriod,
+        limit: number,
+        unmatchedOnly = false
+    ): Promise<KeywordRow[]> {
+        const sortColumn = unmatchedOnly ? 'unmatched_searches' : 'searches'
+        const rows = await this.keywordsIn(period)
+            .groupBy('keyword')
+            .select(
+                'keyword',
+                db.raw('sum(searches) as searches'),
+                db.raw('sum(unmatched_searches) as unmatched_searches')
+            )
+            .if(unmatchedOnly, (query) => query.havingRaw('sum(unmatched_searches) > 0'))
+            .orderBy(sortColumn, 'desc')
+            .orderBy('keyword', 'asc')
+            .limit(limit)
+
+        return rows.map((row: Record<string, string>) => ({
+            keyword: row.keyword,
+            searches: Number(row.searches),
+            unmatched_searches: Number(row.unmatched_searches),
+        }))
+    }
+
+    async searchTotals(
+        period: StatisticsPeriod
+    ): Promise<{ total: number; unmatched: number; keywords: number }> {
+        const row = await this.keywordsIn(period)
+            .select(
+                db.raw('coalesce(sum(searches), 0) as total'),
+                db.raw('coalesce(sum(unmatched_searches), 0) as unmatched'),
+                db.raw('count(distinct keyword) as keywords')
+            )
+            .first()
+
+        return {
+            total: Number(row?.total ?? 0),
+            unmatched: Number(row?.unmatched ?? 0),
+            keywords: Number(row?.keywords ?? 0),
+        }
+    }
+
+    /**
+     * Pemasang dan pengguna aplikasi dihitung sekali per browser dalam periode; unduhan APK dijumlahkan.
+     */
+    async appTotals(period: StatisticsPeriod): Promise<AppTotals> {
+        const row = await this.appEventsIn(period)
+            .select(...APP_TOTAL_COLUMNS)
+            .first()
+
+        return {
+            apk_downloads: Number(row?.apk_downloads ?? 0),
+            app_installs: Number(row?.app_installs ?? 0),
+            app_users: Number(row?.app_users ?? 0),
+        }
+    }
+
+    /**
      * Semua situs (termasuk yang belum pernah diklik), urut dari klik terbanyak.
      */
     async domainClicks(
         viewer: User | null,
-        range: StatisticsRange,
+        period: StatisticsPeriod,
         page: number,
         perPage: number
     ): Promise<{ rows: DomainClickRow[]; total: number }> {
-        const start = rangeStart(range)
+        const [start, end] = this.periodInstants(period)
         const scopedDomains = () =>
             db
                 .from('domains as d')
@@ -98,10 +305,8 @@ export default class StatisticsService {
             .join('users as u', 'u.id', 'd.user_id')
             .leftJoin('domain_clicks as c', (join) => {
                 join.on('c.domain_id', '=', 'd.id')
-
-                if (start !== null) {
-                    join.andOnVal('c.clicked_at', '>=', start.toJSDate())
-                }
+                    .andOnVal('c.clicked_at', '>=', start)
+                    .andOnVal('c.clicked_at', '<', end)
             })
             .groupBy('d.id', 'u.id')
             .select(
@@ -131,5 +336,57 @@ export default class StatisticsService {
             })),
             total: Number(countRow?.total ?? 0),
         }
+    }
+
+    private keywordsIn(period: StatisticsPeriod) {
+        return db.from('search_keyword_stats').whereBetween('searched_on', this.periodDates(period))
+    }
+
+    private appEventsIn(period: StatisticsPeriod) {
+        return db.from('app_events').whereBetween('occurred_on', this.periodDates(period))
+    }
+
+    private periodDates(period: StatisticsPeriod): [string, string] {
+        return [period.from.toFormat(DATE_FORMAT), period.to.toFormat(DATE_FORMAT)]
+    }
+
+    private visitsIn(period: StatisticsPeriod) {
+        return db
+            .from('site_visits')
+            .whereBetween('visited_on', [
+                period.from.toFormat(DATE_FORMAT),
+                period.to.toFormat(DATE_FORMAT),
+            ])
+    }
+
+    private clicksIn(viewer: User | null, period: StatisticsPeriod) {
+        const [start, end] = this.periodInstants(period)
+
+        return db
+            .from('domain_clicks as c')
+            .join('domains as d', 'd.id', 'c.domain_id')
+            .whereNull('d.deleted_at')
+            .if(viewer !== null, (query) => whereAccessibleTo(query, viewer!, 'd'))
+            .where('c.clicked_at', '>=', start)
+            .where('c.clicked_at', '<', end)
+    }
+
+    /**
+     * Klik disimpan sebagai waktu UTC; batasnya pukul 00.00 hari pertama sampai 00.00 sesudah hari terakhir.
+     */
+    private periodInstants(period: StatisticsPeriod): [Date, Date] {
+        return [period.from.toJSDate(), period.to.plus({ days: 1 }).toJSDate()]
+    }
+
+    private async firstRecordedDay(): Promise<DateTime | null> {
+        const result = await db.rawQuery(
+            `SELECT least(
+                (SELECT min(visited_on) FROM site_visits),
+                (SELECT min(clicked_at AT TIME ZONE '${statistics.timezone}')::date FROM domain_clicks)
+            )::text AS first_day`
+        )
+        const firstDay: string | null = result.rows[0]?.first_day ?? null
+
+        return firstDay ? parseCalendarDate(firstDay) : null
     }
 }

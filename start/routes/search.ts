@@ -17,6 +17,7 @@ for (const host of domains.allSearch) {
             // Statistik kunjungan dan klik, dikirim browser pengunjung lewat navigator.sendBeacon.
             router.post('/visits', [VisitTrackingController, 'storeVisit'])
             router.post('/domain-clicks', [VisitTrackingController, 'storeClick'])
+            router.post('/app-events', [VisitTrackingController, 'storeAppEvent'])
         })
         .prefix('/api/v1')
         .domain(host)

@@ -3,12 +3,15 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
+import testUtils from '@adonisjs/core/services/test_utils'
+import db from '@adonisjs/lucid/services/db'
 import limiter from '@adonisjs/limiter/services/main'
 import { androidApp } from '#config/cekcari'
 import { search } from '#tests/helpers'
 
 test.group('Aplikasi Android', (group) => {
     group.each.setup(() => limiter.clear(['memory']))
+    group.each.setup(() => testUtils.db().withGlobalTransaction())
 
     test('assetlinks.json menyebut paket dan sidik jari sertifikat aplikasi', async ({
         client,
@@ -51,6 +54,15 @@ test.group('Aplikasi Android', (group) => {
             assert.include(response.header('content-disposition'), 'attachment')
             assert.include(response.header('content-disposition'), androidApp.downloadName)
             assert.equal(response.header('cache-control'), 'no-cache')
+
+            // Melanjutkan unduhan yang terputus (Range dari tengah berkas) bukan unduhan baru.
+            await search(client).get('/unduh').header('range', 'bytes=0-')
+            await search(client).get('/unduh').header('range', 'bytes=3-')
+
+            const downloads = await db.from('app_events').where('event', 'apk_download')
+            assert.lengthOf(downloads, 1)
+            assert.equal(downloads[0].occurrences, 2)
+            assert.equal(downloads[0].visitor_key, '')
         } finally {
             if (isTemporary) {
                 await rm(apkPath)

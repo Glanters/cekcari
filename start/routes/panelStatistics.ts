@@ -8,6 +8,8 @@ const StatisticsController = () => import('#controllers/StatisticsController')
 router
     .group(() => {
         router.get('statistics', [StatisticsController, 'index'])
+        router.get('statistics/daily-recaps', [StatisticsController, 'daily'])
+        router.get('statistics/insights', [StatisticsController, 'insights'])
     })
     .prefix('/api/v1')
     .domain(domains.panel)

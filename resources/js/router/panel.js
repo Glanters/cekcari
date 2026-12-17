@@ -12,6 +12,13 @@ const routes = [
         meta: { isGuestOnly: true, title: 'Masuk' },
     },
     {
+        // Di luar tata letak dasbor: halaman ini kertas laporan yang dicetak menjadi PDF.
+        path: '/dasbor/statistik/laporan',
+        name: 'statistics.report',
+        component: () => import('@/pages/StatisticsReportPage.vue'),
+        meta: { requiresAuth: true, title: 'Laporan statistik' },
+    },
+    {
         path: '/dasbor',
         component: () => import('@/layouts/DashboardLayout.vue'),
         meta: { requiresAuth: true },

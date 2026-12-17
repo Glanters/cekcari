@@ -46,3 +46,8 @@ export function trackVisit(storage) {
 export function trackDomainClick(storage, domainId) {
     send('/api/v1/domain-clicks', { visitor_id: getVisitorId(storage), domain_id: domainId });
 }
+
+// event: "app_install" (dipasang ke layar utama) atau "app_open" (dibuka dari ikon aplikasi).
+export function trackAppEvent(storage, event) {
+    send('/api/v1/app-events', { visitor_id: getVisitorId(storage), event });
+}
