@@ -179,6 +179,17 @@ const highlights = computed(() => {
     return rows;
 });
 
+// Situs (grup link): jumlah link dan yang paling banyak diklik. Link tanpa situs: alamatnya.
+function siteSummary(site) {
+    if (site.kind === 'link') {
+        return `${site.top_link?.host ?? ''} · belum masuk situs`;
+    }
+
+    const linkCount = `${formatNumber(site.links)} link`;
+
+    return site.top_link && site.top_link.clicks > 0 ? `${linkCount}, terbanyak ${site.top_link.host}` : linkCount;
+}
+
 const scopeLabel = computed(() => (canViewAll.value ? 'Semua situs di carikan.id' : 'Situs yang Anda kelola'));
 
 // Situs diurutkan server dari klik terbanyak, jadi pengambilan berhenti di situs pertama tanpa klik.
@@ -464,26 +475,29 @@ onMounted(async () => {
                     <p class="mt-1 text-xs text-ink-500">
                         <template v-if="sites.length === MAX_REPORT_SITES">{{ MAX_REPORT_SITES }} situs dengan klik terbanyak.</template>
                         <template v-else>Semua situs yang mendapat klik dalam periode ini.</template>
+                        Klik semua link di satu situs dijumlahkan; pengunjung yang mengklik beberapa link di situs yang sama dihitung sekali.
                     </p>
                     <table v-if="sites.length > 0" class="mt-3 w-full text-left text-sm">
                         <thead class="border-y border-ink-300 bg-ink-100 text-xs text-ink-600">
                             <tr>
                                 <th scope="col" class="w-10 px-3 py-2 text-right font-medium">No.</th>
                                 <th scope="col" class="px-3 py-2 font-medium">Situs</th>
-                                <th v-if="canViewAll" scope="col" class="px-3 py-2 font-medium">Pemilik</th>
+                                <th v-if="canViewAll" scope="col" class="px-3 py-2 font-medium">Pengelola</th>
                                 <th scope="col" class="px-3 py-2 text-right font-medium">Klik</th>
                                 <th scope="col" class="px-3 py-2 text-right font-medium">Pengunjung</th>
                                 <th scope="col" class="px-3 py-2 text-right font-medium">Porsi klik</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-ink-200">
-                            <tr v-for="(site, index) in sites" :key="site.id" class="break-inside-avoid">
+                            <tr v-for="(site, index) in sites" :key="`${site.kind}-${site.id}`" class="break-inside-avoid">
                                 <td class="px-3 py-2 text-right font-mono text-ink-500 tabular-nums">{{ index + 1 }}</td>
                                 <td class="px-3 py-2">
-                                    <p class="font-medium">{{ site.title }}</p>
-                                    <p class="font-mono text-xs break-all text-ink-500">{{ site.host }}</p>
+                                    <p class="font-medium">{{ site.name }}</p>
+                                    <p class="text-xs break-all text-ink-500">{{ siteSummary(site) }}</p>
                                 </td>
-                                <td v-if="canViewAll" class="px-3 py-2 text-ink-700">{{ site.owner.name }}</td>
+                                <td v-if="canViewAll" class="px-3 py-2 text-ink-700">
+                                    {{ site.managers.map((manager) => manager.name).join(', ') || '–' }}
+                                </td>
                                 <td class="px-3 py-2 text-right font-mono font-semibold tabular-nums">{{ formatNumber(site.clicks) }}</td>
                                 <td class="px-3 py-2 text-right font-mono tabular-nums">{{ formatNumber(site.unique_clicks) }}</td>
                                 <td class="px-3 py-2 text-right font-mono text-ink-600 tabular-nums">

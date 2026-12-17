@@ -24,32 +24,21 @@ export default class StatisticsController {
         const canViewAll = await hasPermission(user, PERMISSIONS.viewAllStatistics)
         const viewer = canViewAll ? null : user
 
-        const [visitors, clicks, domainClicks] = await Promise.all([
+        const [visitors, clicks, siteClicks] = await Promise.all([
             canViewAll ? this.statistics.visitorTotals(period) : Promise.resolve(null),
             this.statistics.clickTotals(viewer, period),
-            this.statistics.domainClicks(viewer, period, page, perPage),
+            this.statistics.siteClicks(viewer, period, page, perPage),
         ])
-
-        const items = domainClicks.rows.map((row) => ({
-            id: row.id,
-            title: row.title,
-            url: row.url,
-            host: row.host,
-            logo_url: row.logo_url,
-            clicks: row.clicks,
-            unique_clicks: row.unique_clicks,
-            owner: { id: row.owner_id, name: row.owner_name, email: row.owner_email },
-        }))
 
         return paginated(
             ctx,
             'Statistik berhasil diambil',
-            items,
+            siteClicks.rows,
             {
                 page,
                 per_page: perPage,
-                total: domainClicks.total,
-                last_page: Math.max(1, Math.ceil(domainClicks.total / perPage)),
+                total: siteClicks.total,
+                last_page: Math.max(1, Math.ceil(siteClicks.total / perPage)),
             },
             {
                 range: input.from ? 'custom' : (input.range ?? '7d'),

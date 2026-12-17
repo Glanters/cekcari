@@ -11,7 +11,6 @@ import DomainAvatar from '@/components/DomainAvatar.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import GoldButton from '@/components/GoldButton.vue';
 import KeywordRankList from '@/components/KeywordRankList.vue';
-import SiteAddress from '@/components/SiteAddress.vue';
 import { useToast } from '@/composables/useToast';
 import http from '@/lib/http';
 import { getErrorMessage } from '@/lib/apiErrors';
@@ -221,24 +220,33 @@ const siteColumns = [
         header: 'Situs',
         cell: ({ row }) =>
             h('div', { class: 'flex min-w-0 items-center gap-3' }, [
-                h(DomainAvatar, { logoUrl: row.original.logo_url, name: row.original.title }),
+                h(DomainAvatar, { logoUrl: row.original.top_link?.logo_url ?? null, name: row.original.name }),
                 h('div', { class: 'min-w-0' }, [
-                    h('p', { class: 'truncate font-medium text-ink-900' }, row.original.title),
-                    h('p', { class: 'truncate text-xs' }, h(SiteAddress, { url: row.original.url })),
-                    canViewAll.value
-                        ? h('p', { class: 'mt-0.5 truncate text-xs text-ink-500 lg:hidden' }, `Milik ${row.original.owner.name}`)
+                    h('p', { class: 'flex min-w-0 items-center gap-2' }, [
+                        h('span', { class: 'truncate font-medium text-ink-900' }, row.original.name),
+                        row.original.kind === 'link'
+                            ? h('span', { class: 'shrink-0 rounded-full bg-ink-100 px-2 py-0.5 text-xs text-ink-600' }, 'Belum masuk situs')
+                            : null,
+                    ]),
+                    h('p', { class: 'truncate text-xs text-ink-500' }, siteSummary(row.original)),
+                    canViewAll.value && row.original.managers.length > 0
+                        ? h('p', { class: 'mt-0.5 truncate text-xs text-ink-500 lg:hidden' }, `Dikelola ${managerNames(row.original.managers)}`)
                         : null,
                 ]),
             ]),
     },
     {
         id: 'owner',
-        header: 'Pemilik',
+        header: 'Pengelola',
         cell: ({ row }) =>
-            h('div', { class: 'min-w-0' }, [
-                h('p', { class: 'truncate text-sm text-ink-800' }, row.original.owner.name),
-                h('p', { class: 'truncate font-mono text-xs text-ink-500' }, row.original.owner.email),
-            ]),
+            row.original.managers.length === 0
+                ? h('p', { class: 'text-sm text-ink-400' }, 'Belum ada member')
+                : h('div', { class: 'min-w-0' }, [
+                      h('p', { class: 'truncate text-sm text-ink-800' }, managerNames(row.original.managers)),
+                      row.original.managers.length === 1
+                          ? h('p', { class: 'truncate font-mono text-xs text-ink-500' }, row.original.managers[0].email)
+                          : null,
+                  ]),
     },
     {
         id: 'clicks',
@@ -251,6 +259,23 @@ const siteColumns = [
         cell: ({ row }) => h('span', { class: 'font-mono text-sm text-ink-600 tabular-nums' }, formatNumber(row.original.unique_clicks)),
     },
 ];
+
+// "Indrabet" berisi beberapa link: jumlahnya dan link yang paling banyak diklik. Link tanpa situs: alamatnya.
+function siteSummary(site) {
+    if (site.kind === 'link') {
+        return site.top_link?.host ?? '';
+    }
+
+    const linkCount = `${formatNumber(site.links)} link`;
+
+    return site.top_link && site.top_link.clicks > 0 ? `${linkCount} · terbanyak ${site.top_link.host}` : linkCount;
+}
+
+function managerNames(managers) {
+    const names = managers.slice(0, 2).map((manager) => manager.name).join(', ');
+
+    return managers.length > 2 ? `${names} +${managers.length - 2}` : names;
+}
 
 // Kolom pemilik hanya berarti bagi superadmin yang melihat situs semua member.
 const visibleSiteColumns = computed(() => (canViewAll.value ? siteColumns : siteColumns.filter((column) => column.id !== 'owner')));
@@ -711,11 +736,11 @@ onMounted(loadStatistics);
                     <BarChart3 class="size-5 text-brand-600" aria-hidden="true" />
                     Situs paling banyak diklik
                 </h2>
-                <p v-if="loadedPeriod" class="text-sm text-ink-500">Urut dari klik terbanyak, {{ PER_PAGE }} per halaman · {{ periodLabel }}</p>
+                <p v-if="loadedPeriod" class="text-sm text-ink-500">Klik semua link di satu situs dijumlahkan · {{ PER_PAGE }} per halaman · {{ periodLabel }}</p>
             </div>
 
             <div v-if="summary && domains.length === 0" class="mt-4 rounded-3xl border border-dashed border-ink-300 bg-surface/60">
-                <EmptyState :icon="Globe" title="Belum ada situs" description="Klik akan tercatat setelah situs ditambahkan dan muncul di hasil pencarian." />
+                <EmptyState :icon="Globe" title="Belum ada situs" description="Klik akan tercatat setelah link ditambahkan dan muncul di hasil pencarian." />
             </div>
 
             <div
@@ -739,7 +764,7 @@ onMounted(loadStatistics);
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-ink-200/70">
-                        <tr v-for="row in siteTable.getRowModel().rows" :key="row.id">
+                        <tr v-for="row in siteTable.getRowModel().rows" :key="`${row.original.kind}-${row.original.id}`">
                             <td
                                 v-for="cell in row.getAllCells()"
                                 :key="cell.id"

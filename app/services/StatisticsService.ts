@@ -24,17 +24,32 @@ const APP_TOTAL_COLUMNS = [
     db.raw(`count(DISTINCT visitor_key) FILTER (WHERE event = 'app_open') as app_users`),
 ]
 
-export type DomainClickRow = {
+export type ClickLink = {
     id: number
     title: string
     url: string
     host: string
     logo_url: string | null
-    owner_id: number
-    owner_name: string
-    owner_email: string
+    clicks: number
+}
+
+export type ClickManager = { name: string; email: string }
+
+/**
+ * Satu baris peringkat klik: situs (grup link, mis. "Indrabet") beserta semua link-nya, atau link yang
+ * belum dimasukkan ke situs mana pun (kind "link").
+ */
+export type SiteClickRow = {
+    kind: 'site' | 'link'
+    id: number
+    name: string
+    links: number
     clicks: number
     unique_clicks: number
+    // Link dengan klik terbanyak di situs ini (untuk link tanpa situs: link itu sendiri).
+    top_link: ClickLink | null
+    // Superadmin melihat siapa yang mengelola: member situs, atau pemilik link tanpa situs.
+    managers: ClickManager[]
 }
 
 export type DailyRecapRow = {
@@ -287,55 +302,156 @@ export default class StatisticsService {
     /**
      * Semua situs (termasuk yang belum pernah diklik), urut dari klik terbanyak.
      */
-    async domainClicks(
+    /**
+     * Peringkat klik per situs (grup link), termasuk yang belum diklik, urut dari klik terbanyak.
+     * Link di situs yang sama dijumlahkan; link tanpa situs tampil sendiri. Pengunjung yang mengklik
+     * beberapa link di satu situs dihitung sekali.
+     */
+    async siteClicks(
         viewer: User | null,
         period: StatisticsPeriod,
         page: number,
         perPage: number
-    ): Promise<{ rows: DomainClickRow[]; total: number }> {
+    ): Promise<{ rows: SiteClickRow[]; total: number }> {
         const [start, end] = this.periodInstants(period)
         const scopedDomains = () =>
             db
                 .from('domains as d')
+                // Situs yang dihapus melepas link-nya, jadi link itu dihitung sebagai link tanpa situs.
+                .leftJoin('sites as s', (join) => {
+                    join.on('s.id', '=', 'd.site_id').andOnNull('s.deleted_at')
+                })
                 .whereNull('d.deleted_at')
                 .if(viewer !== null, (query) => whereAccessibleTo(query, viewer!, 'd'))
-
-        const countRow = await scopedDomains().count('* as total').first()
-        const rows = await scopedDomains()
-            .join('users as u', 'u.id', 'd.user_id')
-            .leftJoin('domain_clicks as c', (join) => {
+        const withClicks = () =>
+            scopedDomains().leftJoin('domain_clicks as c', (join) => {
                 join.on('c.domain_id', '=', 'd.id')
                     .andOnVal('c.clicked_at', '>=', start)
                     .andOnVal('c.clicked_at', '<', end)
             })
-            .groupBy('d.id', 'u.id')
+
+        const countRow = await scopedDomains()
+            .select(db.raw('count(DISTINCT (s.id, CASE WHEN s.id IS NULL THEN d.id END)) as total'))
+            .first()
+
+        const groups = await withClicks()
+            .groupBy('s.id', 's.name')
+            .groupByRaw('CASE WHEN s.id IS NULL THEN d.id END')
             .select(
+                db.raw(`CASE WHEN s.id IS NULL THEN 'link' ELSE 'site' END as kind`),
+                db.raw('coalesce(s.id, min(d.id)) as id'),
+                db.raw('coalesce(s.name, min(d.title)) as name'),
+                db.raw('count(DISTINCT d.id) as links'),
+                db.raw('count(c.id) as clicks'),
+                db.raw('count(DISTINCT c.visitor_key) as unique_clicks')
+            )
+            .orderBy('clicks', 'desc')
+            .orderBy('name', 'asc')
+            .orderBy('id', 'asc')
+            .limit(perPage)
+            .offset((page - 1) * perPage)
+
+        const siteIds = groups.filter((row) => row.kind === 'site').map((row) => Number(row.id))
+        const linkIds = groups.filter((row) => row.kind === 'link').map((row) => Number(row.id))
+        const [topLinks, managers] = await Promise.all([
+            this.topLinksOf(withClicks, siteIds, linkIds),
+            viewer === null ? this.managersOf(siteIds, linkIds) : Promise.resolve(new Map()),
+        ])
+
+        return {
+            rows: groups.map((row: Record<string, string>) => {
+                const key = `${row.kind}:${row.id}`
+
+                return {
+                    kind: row.kind as SiteClickRow['kind'],
+                    id: Number(row.id),
+                    name: row.name,
+                    links: Number(row.links),
+                    clicks: Number(row.clicks),
+                    unique_clicks: Number(row.unique_clicks),
+                    top_link: topLinks.get(key) ?? null,
+                    managers: managers.get(key) ?? [],
+                }
+            }),
+            total: Number(countRow?.total ?? 0),
+        }
+    }
+
+    // Link dengan klik terbanyak per baris peringkat; untuk situs tanpa klik, link yang paling lama.
+    private async topLinksOf(
+        withClicks: () => ReturnType<typeof db.from>,
+        siteIds: number[],
+        linkIds: number[]
+    ): Promise<Map<string, ClickLink>> {
+        if (siteIds.length === 0 && linkIds.length === 0) {
+            return new Map()
+        }
+
+        const rows = await withClicks()
+            .where((query) => {
+                query
+                    .whereIn('s.id', siteIds)
+                    .orWhere((own) => own.whereNull('s.id').whereIn('d.id', linkIds))
+            })
+            .groupBy('d.id', 's.id')
+            .select(
+                's.id as site_id',
                 'd.id',
                 'd.title',
                 'd.url',
                 'd.host',
                 'd.logo_url',
-                'u.id as owner_id',
-                'u.name as owner_name',
-                'u.email as owner_email',
-                db.raw('count(c.id) as clicks'),
-                db.raw('count(distinct c.visitor_key) as unique_clicks')
+                db.raw('count(c.id) as clicks')
             )
             .orderBy('clicks', 'desc')
             .orderBy('d.id', 'asc')
-            .limit(perPage)
-            .offset((page - 1) * perPage)
 
-        return {
-            rows: rows.map((row: DomainClickRow) => ({
-                ...row,
-                id: Number(row.id),
-                owner_id: Number(row.owner_id),
-                clicks: Number(row.clicks),
-                unique_clicks: Number(row.unique_clicks),
-            })),
-            total: Number(countRow?.total ?? 0),
+        const topLinks = new Map<string, ClickLink>()
+
+        for (const row of rows) {
+            const key = row.site_id === null ? `link:${row.id}` : `site:${row.site_id}`
+
+            if (!topLinks.has(key)) {
+                topLinks.set(key, {
+                    id: Number(row.id),
+                    title: row.title,
+                    url: row.url,
+                    host: row.host,
+                    logo_url: row.logo_url,
+                    clicks: Number(row.clicks),
+                })
+            }
         }
+
+        return topLinks
+    }
+
+    private async managersOf(
+        siteIds: number[],
+        linkIds: number[]
+    ): Promise<Map<string, ClickManager[]>> {
+        const [members, owners] = await Promise.all([
+            db
+                .from('site_user')
+                .join('users', 'users.id', 'site_user.user_id')
+                .whereIn('site_user.site_id', siteIds)
+                .orderBy('users.name')
+                .select('site_user.site_id as ref_id', 'users.name', 'users.email'),
+            db
+                .from('domains')
+                .join('users', 'users.id', 'domains.user_id')
+                .whereIn('domains.id', linkIds)
+                .select('domains.id as ref_id', 'users.name', 'users.email'),
+        ])
+
+        const managers = new Map<string, ClickManager[]>()
+        const add = (key: string, row: Record<string, string>) =>
+            managers.set(key, [...(managers.get(key) ?? []), { name: row.name, email: row.email }])
+
+        members.forEach((row) => add(`site:${row.ref_id}`, row))
+        owners.forEach((row) => add(`link:${row.ref_id}`, row))
+
+        return managers
     }
 
     private keywordsIn(period: StatisticsPeriod) {

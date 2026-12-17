@@ -328,10 +328,13 @@ test.group('Situs: member hanya mengelola link di situs miliknya', (group) => {
         const response = await panel(client).get('/api/v1/statistics').loginAs(member)
 
         response.assertStatus(200)
+        // Peringkat klik dikelompokkan per situs; link di situs Indrabet terhitung di situsnya.
+        const items = response.body().data.items
         assert.deepEqual(
-            response.body().data.items.map((item: { id: number }) => item.id),
-            [sharedLink.id]
+            items.map((item: { kind: string; id: number }) => [item.kind, item.id]),
+            [['site', site.id]]
         )
+        assert.equal(items[0].top_link.id, sharedLink.id)
         response.assertBodyContains({ data: { clicks: { total: 1 } } })
     })
 })

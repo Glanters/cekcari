@@ -5,6 +5,7 @@ import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { createSuperadmin, createUser, resetLimiters } from '#tests/functional/auth/authHelpers'
 import { createDomain } from '#tests/functional/domains/domainHelpers'
+import Site from '#models/Site'
 import { panel, search } from '#tests/helpers'
 import { visitorKeyOf } from '#services/VisitTracker'
 
@@ -132,7 +133,57 @@ test.group('Statistik di panel', (group) => {
                 [quiet.id, 1, 1],
             ]
         )
-        assert.equal(items[0].owner.email, member.email)
+        // Link tanpa situs tampil sendiri, dengan pemiliknya sebagai pengelola.
+        assert.equal(items[0].kind, 'link')
+        assert.equal(items[0].top_link.host, popular.host)
+        assert.deepEqual(items[0].managers, [{ name: member.name, email: member.email }])
+    })
+
+    test('klik dijumlahkan per situs (grup link), bukan per domain', async ({ client, assert }) => {
+        const admin = await createSuperadmin()
+        const [rina, budi] = [await createUser(), await createUser()]
+        const site = await Site.create({ name: 'Indrabet' })
+        await site.related('members').attach([rina.id, budi.id])
+        const removedSite = await Site.create({ name: 'Lama', deletedAt: DateTime.now() })
+
+        const main = await createDomain({ siteId: site.id, title: 'Indrabet Utama' }, rina)
+        const mirror = await createDomain({ siteId: site.id, title: 'Indrabet Cadangan' }, budi)
+        const quiet = await createDomain({ siteId: site.id }, rina)
+        const loose = await createDomain({ title: 'Link Lepas', siteId: removedSite.id }, admin)
+        const [first, second] = [randomUUID(), randomUUID()]
+
+        await insertClick(main.id, first)
+        await insertClick(mirror.id, first)
+        await insertClick(mirror.id, second)
+        await insertClick(loose.id, first)
+
+        const response = await panel(client).get('/api/v1/statistics?range=today').loginAs(admin)
+
+        response.assertStatus(200)
+        const items = response.body().data.items
+        assert.equal(response.body().data.pagination.total, 2)
+        assert.deepEqual(
+            items.map((item: Record<string, unknown>) => [
+                item.kind,
+                item.id,
+                item.name,
+                item.links,
+                item.clicks,
+                item.unique_clicks,
+            ]),
+            [
+                // Pengunjung pertama mengklik dua link Indrabet, tetapi dihitung sekali.
+                ['site', site.id, 'Indrabet', 3, 3, 2],
+                // Situsnya sudah dihapus, jadi link ini tampil sendiri.
+                ['link', loose.id, 'Link Lepas', 1, 1, 1],
+            ]
+        )
+        assert.equal(items[0].top_link.id, mirror.id)
+        assert.notEqual(items[0].top_link.id, quiet.id)
+        assert.sameMembers(
+            items[0].managers.map((manager: { email: string }) => manager.email),
+            [rina.email, budi.email]
+        )
     })
 
     test('member hanya melihat klik situs miliknya tanpa angka pengunjung', async ({
