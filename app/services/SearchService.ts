@@ -98,6 +98,40 @@ export function compactKeyword(keyword: string): string | null {
     return compact.length >= COMPACT_MIN_LENGTH ? compact : null
 }
 
+/**
+ * Kata yang hanya berarti "sebuah situs" atau "cara membukanya". Pengunjung mengetik "situs toto"
+ * untuk mencari situs toto, tetapi bila kata ini ikut wajib cocok, hanya situs yang kebetulan menulis
+ * "situs" di judulnya yang muncul (mis. semua cermin LINETOGEL), sementara DANATOTO tertinggal.
+ */
+const GENERIC_WORDS = [
+    'situs',
+    'website',
+    'web',
+    'laman',
+    'link',
+    'url',
+    'alamat',
+    'alternatif',
+    'login',
+    'daftar',
+    'resmi',
+    'official',
+]
+const GENERIC_WORD_PATTERN = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${GENERIC_WORDS.join('|')})(?![\\p{L}\\p{N}])`,
+    'giu'
+)
+
+/**
+ * Kata kunci tanpa kata umum: "situs toto" menjadi "toto". Bila isinya hanya kata umum (mis. "situs"
+ * atau "link alternatif"), kata kunci dipakai apa adanya agar tetap ada yang dicari.
+ */
+export function withoutGenericWords(keyword: string): string {
+    const stripped = keyword.replace(GENERIC_WORD_PATTERN, ' ').replace(/\s+/g, ' ').trim()
+
+    return /[\p{L}\p{N}]/u.test(stripped) ? stripped : keyword
+}
+
 // Pasangan SQL untuk compactKeyword, agar "DANA TOTO" dan "danatoto.com" bisa dicocokkan dengan LIKE.
 function compactColumn(column: string): string {
     return `regexp_replace(lower(${column}), '[^[:alnum:]]+', '', 'g')`
@@ -113,13 +147,16 @@ export default class SearchService {
      * tidak diulang di daftar biasa.
      */
     async search(
-        keyword: string,
+        typedKeyword: string,
         page: number,
         perPage: number,
         seed: number | null = null,
         options: SearchOptions = {}
     ): Promise<SearchOutcome> {
-        let matches = this.fullTextQuery(keyword)
+        const keyword = withoutGenericWords(typedKeyword)
+        // Kata umum bisa jadi bagian nama brand: "situs toto" juga harus menaruh SITUSTOTO paling atas.
+        const brand = keyword === typedKeyword ? null : compactKeyword(typedKeyword)
+        let matches = this.fullTextQuery(keyword, [keyword], brand)
         let effectiveKeyword = keyword
         let correctedQuery: string | null = null
         let isFuzzy = false
@@ -194,7 +231,15 @@ export default class SearchService {
      * "toto" maupun "to to" menemukan DANATOTO dan linetoto.com. Kecocokan ini ditaruh di bawah kecocokan
      * kata utuh, karena "line" juga ada di dalam setiap "Online".
      */
-    private fullTextQuery(keyword: string, containedTerms: string[] = [keyword]): DomainQuery {
+    private fullTextQuery(
+        keyword: string,
+        containedTerms: string[] = [keyword],
+        brand: string | null = null
+    ): DomainQuery {
+        const brandMatch = brand
+            ? `(${compactColumn('domains.title')} LIKE ? OR ${compactColumn('domains.host')} LIKE ?)`
+            : 'false'
+        const brandBindings = brand ? [`%${brand}%`, `%${brand}%`] : []
         const patterns = containedTerms
             .map(compactKeyword)
             .filter((compact) => compact !== null)
@@ -238,6 +283,7 @@ export default class SearchService {
                 query
                     .whereRaw(nameMatch, [keyword])
                     .orWhereRaw(domainContains, domainContainsBindings)
+                    .orWhereRaw(brandMatch, brandBindings)
                     .orWhereNotNull('page_hits.domain_id')
                     .orWhereNotNull('tag_hits.domain_id')
             })
@@ -246,12 +292,14 @@ export default class SearchService {
                     `ts_rank(domains.search_vector, ${TS_QUERY})` +
                         ' + coalesce(page_hits.page_rank, 0) * 0.5' +
                         ' + coalesce(tag_hits.tag_matches, 0) * 0.3 AS score,' +
-                        // 0 = kata di nama, alamat, atau tag cocok; 1 = cocok di dalam kata saja;
-                        // 2 = hanya judul salah satu halamannya.
-                        ` CASE WHEN ${nameMatch} OR tag_hits.tag_matches > 0 THEN 0` +
-                        ` WHEN ${domainContains} OR tag_hits.domain_id IS NOT NULL THEN 1` +
-                        ' ELSE 2 END AS match_tier',
-                    [keyword, keyword, ...domainContainsBindings]
+                        // 0 = nama atau alamat memuat seluruh ketikan termasuk kata umum (brand);
+                        // 1 = kata di nama, alamat, atau tag cocok; 2 = cocok di dalam kata saja;
+                        // 3 = hanya judul salah satu halamannya.
+                        ` CASE WHEN ${brandMatch} THEN 0` +
+                        ` WHEN ${nameMatch} OR tag_hits.tag_matches > 0 THEN 1` +
+                        ` WHEN ${domainContains} OR tag_hits.domain_id IS NOT NULL THEN 2` +
+                        ' ELSE 3 END AS match_tier',
+                    [keyword, ...brandBindings, keyword, ...domainContainsBindings]
                 )
             )
     }

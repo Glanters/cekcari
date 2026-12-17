@@ -271,11 +271,44 @@ test.group('API pencarian', (group) => {
             ['linklist.test', 'resmi.test']
         )
 
-        const fullMatch = await search(client).get('/api/v1/search-results?q=situs%20toto')
+        const fullMatch = await search(client).get('/api/v1/search-results?q=toto%20bandar')
         assert.isFalse(fullMatch.body().data.is_partial)
         assert.sameMembers(
             (fullMatch.body().data.items as ResultItem[]).map((item) => item.host),
-            ['resmi.test']
+            ['linklist.test']
+        )
+    })
+
+    test('kata umum seperti "situs" diabaikan, tetapi brand yang memuatnya tampil paling atas', async ({
+        client,
+        assert,
+    }) => {
+        const brand = await createDomain({ title: 'Login SITUSTOTO', host: 'situstoto92.test' })
+        await createDomain({ title: 'DANATOTO Bandar', host: 'linklist.test' })
+        await createDomain({ title: 'TVTOTO Agen', host: 'tv.test' })
+        await createDomain({ title: 'Situs Kopi', host: 'kopi.test' })
+
+        for (const seed of [1, 2, 3, 4, 5]) {
+            const response = await search(client).get(
+                `/api/v1/search-results?q=situs%20toto&exact=true&seed=${seed}`
+            )
+            const payload = response.body().data
+            const items = payload.items as ResultItem[]
+
+            assert.isFalse(payload.is_partial)
+            assert.isFalse(payload.is_fuzzy)
+            assert.sameMembers(
+                items.map((item) => item.host),
+                ['situstoto92.test', 'linklist.test', 'tv.test']
+            )
+            assert.equal(items[0].id, Number(brand.id))
+        }
+
+        // Kata kunci yang isinya hanya kata umum tetap dicari apa adanya.
+        const genericOnly = await search(client).get('/api/v1/search-results?q=situs&exact=true')
+        assert.includeMembers(
+            (genericOnly.body().data.items as ResultItem[]).map((item) => item.host),
+            ['kopi.test', 'situstoto92.test']
         )
     })
 
