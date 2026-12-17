@@ -179,15 +179,18 @@ const highlights = computed(() => {
     return rows;
 });
 
-// Situs (grup link): jumlah link dan yang paling banyak diklik. Link tanpa situs: alamatnya.
+// Jumlah link dan yang paling banyak diklik; satu link tanpa situs cukup alamatnya.
 function siteSummary(site) {
-    if (site.kind === 'link') {
-        return `${site.top_link?.host ?? ''} · belum masuk situs`;
-    }
-
+    const host = site.top_link?.host ?? '';
     const linkCount = `${formatNumber(site.links)} link`;
+    const summary =
+        site.links === 1 && site.kind === 'link'
+            ? host
+            : site.top_link && site.top_link.clicks > 0
+              ? `${linkCount}, terbanyak ${host}`
+              : linkCount;
 
-    return site.top_link && site.top_link.clicks > 0 ? `${linkCount}, terbanyak ${site.top_link.host}` : linkCount;
+    return site.kind === 'link' ? `${summary} · belum masuk situs` : summary;
 }
 
 const scopeLabel = computed(() => (canViewAll.value ? 'Semua situs di carikan.id' : 'Situs yang Anda kelola'));

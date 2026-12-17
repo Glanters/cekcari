@@ -262,7 +262,7 @@ const siteColumns = [
 
 // "Indrabet" berisi beberapa link: jumlahnya dan link yang paling banyak diklik. Link tanpa situs: alamatnya.
 function siteSummary(site) {
-    if (site.kind === 'link') {
+    if (site.kind === 'link' && site.links === 1) {
         return site.top_link?.host ?? '';
     }
 

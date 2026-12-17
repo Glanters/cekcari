@@ -35,9 +35,12 @@ export type ClickLink = {
 
 export type ClickManager = { name: string; email: string }
 
+// Nama situs yang lebih pendek (mis. "ID") terlalu mudah cocok dengan awal judul link lain.
+const MIN_MATCHED_SITE_NAME_LENGTH = 3
+
 /**
  * Satu baris peringkat klik: situs (grup link, mis. "Indrabet") beserta semua link-nya, atau link yang
- * belum dimasukkan ke situs mana pun (kind "link").
+ * belum dimasukkan ke situs mana pun (kind "link"; link milik orang yang sama dengan judul sama digabung).
  */
 export type SiteClickRow = {
     kind: 'site' | 'link'
@@ -46,7 +49,7 @@ export type SiteClickRow = {
     links: number
     clicks: number
     unique_clicks: number
-    // Link dengan klik terbanyak di situs ini (untuk link tanpa situs: link itu sendiri).
+    // Link dengan klik terbanyak di baris ini.
     top_link: ClickLink | null
     // Superadmin melihat siapa yang mengelola: member situs, atau pemilik link tanpa situs.
     managers: ClickManager[]
@@ -300,12 +303,10 @@ export default class StatisticsService {
     }
 
     /**
-     * Semua situs (termasuk yang belum pernah diklik), urut dari klik terbanyak.
-     */
-    /**
      * Peringkat klik per situs (grup link), termasuk yang belum diklik, urut dari klik terbanyak.
-     * Link di situs yang sama dijumlahkan; link tanpa situs tampil sendiri. Pengunjung yang mengklik
-     * beberapa link di satu situs dihitung sekali.
+     * Link di situs yang sama dijumlahkan; pengunjung yang mengklik beberapa link di satu situs dihitung
+     * sekali. Link yang belum dimasukkan pengelolanya ke situs tetap digabung agar nama yang sama tidak
+     * muncul berkali-kali (lihat groupedDomains).
      */
     async siteClicks(
         viewer: User | null,
@@ -314,34 +315,26 @@ export default class StatisticsService {
         perPage: number
     ): Promise<{ rows: SiteClickRow[]; total: number }> {
         const [start, end] = this.periodInstants(period)
-        const scopedDomains = () =>
-            db
-                .from('domains as d')
-                // Situs yang dihapus melepas link-nya, jadi link itu dihitung sebagai link tanpa situs.
-                .leftJoin('sites as s', (join) => {
-                    join.on('s.id', '=', 'd.site_id').andOnNull('s.deleted_at')
-                })
-                .whereNull('d.deleted_at')
-                .if(viewer !== null, (query) => whereAccessibleTo(query, viewer!, 'd'))
         const withClicks = () =>
-            scopedDomains().leftJoin('domain_clicks as c', (join) => {
-                join.on('c.domain_id', '=', 'd.id')
+            db.from(this.groupedDomains(viewer).as('g')).leftJoin('domain_clicks as c', (join) => {
+                join.on('c.domain_id', '=', 'g.domain_id')
                     .andOnVal('c.clicked_at', '>=', start)
                     .andOnVal('c.clicked_at', '<', end)
             })
 
-        const countRow = await scopedDomains()
-            .select(db.raw('count(DISTINCT (s.id, CASE WHEN s.id IS NULL THEN d.id END)) as total'))
+        const countRow = await db
+            .from(this.groupedDomains(viewer).as('g'))
+            .select(db.raw('count(DISTINCT g.group_key) as total'))
             .first()
 
         const groups = await withClicks()
-            .groupBy('s.id', 's.name')
-            .groupByRaw('CASE WHEN s.id IS NULL THEN d.id END')
+            .groupBy('g.group_key', 'g.site_id')
             .select(
-                db.raw(`CASE WHEN s.id IS NULL THEN 'link' ELSE 'site' END as kind`),
-                db.raw('coalesce(s.id, min(d.id)) as id'),
-                db.raw('coalesce(s.name, min(d.title)) as name'),
-                db.raw('count(DISTINCT d.id) as links'),
+                'g.group_key',
+                db.raw(`CASE WHEN g.site_id IS NULL THEN 'link' ELSE 'site' END as kind`),
+                db.raw('coalesce(g.site_id, min(g.domain_id)) as id'),
+                db.raw('coalesce(min(g.site_name), min(g.title)) as name'),
+                db.raw('count(DISTINCT g.domain_id) as links'),
                 db.raw('count(c.id) as clicks'),
                 db.raw('count(DISTINCT c.visitor_key) as unique_clicks')
             )
@@ -351,68 +344,110 @@ export default class StatisticsService {
             .limit(perPage)
             .offset((page - 1) * perPage)
 
+        const groupKeys = groups.map((row) => row.group_key as string)
         const siteIds = groups.filter((row) => row.kind === 'site').map((row) => Number(row.id))
         const linkIds = groups.filter((row) => row.kind === 'link').map((row) => Number(row.id))
         const [topLinks, managers] = await Promise.all([
-            this.topLinksOf(withClicks, siteIds, linkIds),
+            this.topLinksOf(withClicks, groupKeys),
             viewer === null ? this.managersOf(siteIds, linkIds) : Promise.resolve(new Map()),
         ])
 
         return {
-            rows: groups.map((row: Record<string, string>) => {
-                const key = `${row.kind}:${row.id}`
-
-                return {
-                    kind: row.kind as SiteClickRow['kind'],
-                    id: Number(row.id),
-                    name: row.name,
-                    links: Number(row.links),
-                    clicks: Number(row.clicks),
-                    unique_clicks: Number(row.unique_clicks),
-                    top_link: topLinks.get(key) ?? null,
-                    managers: managers.get(key) ?? [],
-                }
-            }),
+            rows: groups.map((row: Record<string, string>) => ({
+                kind: row.kind as SiteClickRow['kind'],
+                id: Number(row.id),
+                name: row.name,
+                links: Number(row.links),
+                clicks: Number(row.clicks),
+                unique_clicks: Number(row.unique_clicks),
+                top_link: topLinks.get(row.group_key) ?? null,
+                managers: managers.get(`${row.kind}:${row.id}`) ?? [],
+            })),
             total: Number(countRow?.total ?? 0),
         }
     }
 
-    // Link dengan klik terbanyak per baris peringkat; untuk situs tanpa klik, link yang paling lama.
+    /**
+     * Setiap link beserta baris peringkatnya (group_key). Banyak pengelola belum memasukkan semua
+     * link-nya ke situs, sehingga "DINGDONGTOGEL" bisa muncul sebagai situs dan sebagai link lepas.
+     * Link tanpa situs karena itu digabung:
+     * - ke situs yang pemilik link-nya menjadi member, bila judul link diawali nama situs itu
+     *   sebagai kata utuh (nama terpanjang menang, mis. "LUNATOGEL Bandar Togel" ke situs LUNATOGEL);
+     * - bila tidak ada, dengan link lain milik orang yang sama yang judulnya sama persis.
+     * Hanya cara menghitung statistik; link di panel tidak dipindahkan ke situs mana pun.
+     */
+    private groupedDomains(viewer: User | null) {
+        return (
+            db
+                .from('domains as d')
+                // Situs yang dihapus melepas link-nya, jadi link itu dihitung sebagai link tanpa situs.
+                .leftJoin('sites as s', (join) => {
+                    join.on('s.id', '=', 'd.site_id').andOnNull('s.deleted_at')
+                })
+                .joinRaw(
+                    `LEFT JOIN LATERAL (
+                        SELECT ns.id, ns.name
+                        FROM sites ns
+                        JOIN site_user nsu ON nsu.site_id = ns.id AND nsu.user_id = d.user_id
+                        WHERE s.id IS NULL
+                            AND ns.deleted_at IS NULL
+                            AND char_length(btrim(ns.name)) >= ?
+                            AND upper(left(d.title, char_length(btrim(ns.name)))) = upper(btrim(ns.name))
+                            AND substr(d.title, char_length(btrim(ns.name)) + 1, 1) !~ '[[:alnum:]]'
+                        ORDER BY char_length(btrim(ns.name)) DESC, ns.id ASC
+                        LIMIT 1
+                    ) named_site ON true`,
+                    [MIN_MATCHED_SITE_NAME_LENGTH]
+                )
+                .whereNull('d.deleted_at')
+                .if(viewer !== null, (query) => whereAccessibleTo(query, viewer!, 'd'))
+                .select(
+                    'd.id as domain_id',
+                    'd.title',
+                    'd.url',
+                    'd.host',
+                    'd.logo_url',
+                    db.raw('coalesce(s.id, named_site.id) as site_id'),
+                    db.raw('coalesce(s.name, named_site.name) as site_name'),
+                    db.raw(
+                        `CASE WHEN coalesce(s.id, named_site.id) IS NOT NULL
+                            THEN 'site:' || coalesce(s.id, named_site.id)
+                            ELSE 'link:' || d.user_id || ':' || lower(regexp_replace(btrim(d.title), '\\s+', ' ', 'g'))
+                        END as group_key`
+                    )
+                )
+        )
+    }
+
+    // Link dengan klik terbanyak per baris peringkat; untuk baris tanpa klik, link yang paling lama.
     private async topLinksOf(
         withClicks: () => ReturnType<typeof db.from>,
-        siteIds: number[],
-        linkIds: number[]
+        groupKeys: string[]
     ): Promise<Map<string, ClickLink>> {
-        if (siteIds.length === 0 && linkIds.length === 0) {
+        if (groupKeys.length === 0) {
             return new Map()
         }
 
         const rows = await withClicks()
-            .where((query) => {
-                query
-                    .whereIn('s.id', siteIds)
-                    .orWhere((own) => own.whereNull('s.id').whereIn('d.id', linkIds))
-            })
-            .groupBy('d.id', 's.id')
+            .whereIn('g.group_key', groupKeys)
+            .groupBy('g.group_key', 'g.domain_id', 'g.title', 'g.url', 'g.host', 'g.logo_url')
             .select(
-                's.id as site_id',
-                'd.id',
-                'd.title',
-                'd.url',
-                'd.host',
-                'd.logo_url',
+                'g.group_key',
+                'g.domain_id as id',
+                'g.title',
+                'g.url',
+                'g.host',
+                'g.logo_url',
                 db.raw('count(c.id) as clicks')
             )
             .orderBy('clicks', 'desc')
-            .orderBy('d.id', 'asc')
+            .orderBy('g.domain_id', 'asc')
 
         const topLinks = new Map<string, ClickLink>()
 
         for (const row of rows) {
-            const key = row.site_id === null ? `link:${row.id}` : `site:${row.site_id}`
-
-            if (!topLinks.has(key)) {
-                topLinks.set(key, {
+            if (!topLinks.has(row.group_key)) {
+                topLinks.set(row.group_key, {
                     id: Number(row.id),
                     title: row.title,
                     url: row.url,

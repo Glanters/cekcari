@@ -186,6 +186,68 @@ test.group('Statistik di panel', (group) => {
         )
     })
 
+    test('link yang belum masuk situs digabung ke situs pengelolanya atau ke link bernama sama', async ({
+        client,
+        assert,
+    }) => {
+        const admin = await createSuperadmin()
+        const [alex, yofvi, other] = [await createUser(), await createUser(), await createUser()]
+        const site = await Site.create({ name: 'DINGDONGTOGEL' })
+        await site.related('members').attach([alex.id])
+
+        const grouped = await createDomain({ siteId: site.id, title: 'DINGDONGTOGEL' }, alex)
+        const looseOfSite = await createDomain(
+            { title: 'DINGDONGTOGEL | SITUS TOGEL ONLINE TERBAIK' },
+            alex
+        )
+        // Nama situs harus kata utuh di awal judul, dan pemilik link harus member situs itu.
+        const longerName = await createDomain({ title: 'DINGDONGTOGEL88 Resmi' }, alex)
+        const otherOwner = await createDomain({ title: 'DINGDONGTOGEL Alternatif' }, other)
+        const latotoA = await createDomain({ title: 'LATOTO LINK ALTERNATIF DAFTAR LOGIN' }, yofvi)
+        const latotoB = await createDomain(
+            { title: 'LATOTO  link alternatif daftar login ' },
+            yofvi
+        )
+
+        for (const domain of [
+            grouped,
+            looseOfSite,
+            looseOfSite,
+            latotoA,
+            latotoB,
+            longerName,
+            otherOwner,
+        ]) {
+            await insertClick(domain.id, randomUUID())
+        }
+
+        const response = await panel(client).get('/api/v1/statistics?range=today').loginAs(admin)
+
+        response.assertStatus(200)
+        const items = response.body().data.items
+        assert.equal(response.body().data.pagination.total, 4)
+        assert.sameDeepMembers(
+            items.map((item: Record<string, unknown>) => [
+                item.kind,
+                item.id,
+                item.links,
+                item.clicks,
+            ]),
+            [
+                ['site', site.id, 2, 3],
+                ['link', latotoA.id, 2, 2],
+                ['link', longerName.id, 1, 1],
+                ['link', otherOwner.id, 1, 1],
+            ]
+        )
+        const latoto = items.find((item: { id: number }) => item.id === latotoA.id)
+        assert.deepEqual(
+            latoto.managers.map((manager: { email: string }) => manager.email),
+            [yofvi.email]
+        )
+        assert.equal(items[0].top_link.id, looseOfSite.id)
+    })
+
     test('member hanya melihat klik situs miliknya tanpa angka pengunjung', async ({
         client,
         assert,
