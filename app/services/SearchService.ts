@@ -263,8 +263,10 @@ export default class SearchService {
         return this.baseQuery()
             .joinRaw(
                 'LEFT JOIN (' +
-                    `SELECT pages.domain_id, max(ts_rank(pages.search_vector, ${TS_QUERY})) AS page_rank FROM pages` +
-                    ` WHERE ts_filter(pages.search_vector, '{a}') @@ ${TS_QUERY}` +
+                    // title_vector berindeks GIN; ts_filter(search_vector, '{a}') tidak bisa memakai indeks
+                    // dan membuat setiap pencarian memindai seluruh isi halaman.
+                    `SELECT pages.domain_id, max(ts_rank(pages.title_vector, ${TS_QUERY})) AS page_rank FROM pages` +
+                    ` WHERE pages.title_vector @@ ${TS_QUERY}` +
                     ' GROUP BY pages.domain_id' +
                     ') AS page_hits ON page_hits.domain_id = domains.id',
                 [keyword, keyword]
@@ -435,22 +437,28 @@ export default class SearchService {
                 'pages.url',
                 'pages.title',
                 db.raw(
-                    `ts_headline('simple', coalesce(pages.content, pages.description, ''), ${TS_QUERY}, ?) AS snippet,` +
+                    "coalesce(pages.content, pages.description, '') AS body," +
                         ` row_number() OVER (PARTITION BY pages.domain_id ORDER BY ts_rank(pages.search_vector, ${TS_QUERY}) DESC) AS position`,
-                    [
-                        keyword,
-                        `${HEADLINE_OPTIONS}, MaxWords=30, MinWords=12, MaxFragments=1`,
-                        keyword,
-                    ]
+                    [keyword]
                 )
             )
 
+        // ts_headline mahal (membaca isi halaman), jadi dihitung di luar: hanya untuk halaman yang lolos
+        // batas posisi, bukan untuk semua halaman yang cocok.
         const relatedPageRows: RelatedPageRow[] = await db
             .query()
             .from(rankedPages.as('ranked_pages'))
             .where('position', '<=', RELATED_PAGE_CANDIDATES)
             .orderBy('position')
-            .select('domain_id', 'url', 'title', 'snippet')
+            .select(
+                'domain_id',
+                'url',
+                'title',
+                db.raw(`ts_headline('simple', body, ${TS_QUERY}, ?) AS snippet`, [
+                    keyword,
+                    `${HEADLINE_OPTIONS}, MaxWords=30, MinWords=12, MaxFragments=1`,
+                ])
+            )
 
         const relatedPages = new Map<number, RelatedPage[]>()
 
