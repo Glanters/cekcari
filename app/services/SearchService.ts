@@ -2,6 +2,7 @@ import db from '@adonisjs/lucid/services/db'
 import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import Domain from '#models/domain'
 import SpellingCorrector from '#services/SpellingCorrector'
+import { isTypoOf, textWords } from '#services/typoMatch'
 import { compactText } from '#support/compactText'
 import { type RelatedPage, distinctRelatedPages } from '#support/relatedPages'
 import { variantDescription, variantTitle } from '#support/resultTextVariants'
@@ -25,6 +26,8 @@ const FUZZY_THRESHOLD = 0.4
 // Jalan terakhir hanya menampilkan situs yang paling mirip, bukan semua situs yang kebetulan berbagi
 // satu kata umum (mis. ratusan situs bernama "togel ..." untuk pencarian "togel onlen").
 const FUZZY_MAX_RESULTS = 30
+// Calon yang diperiksa batas salah ketiknya; lebih banyak dari hasil karena sebagian akan tersaring.
+const FUZZY_CANDIDATES = 200
 const FUZZY_MAX_WORDS = 6
 const FUZZY_MIN_WORD_LENGTH = 3
 /**
@@ -81,6 +84,106 @@ function keywordWords(keyword: string): string[] {
 // Kata pendek (mis. "di", "ke") terlalu banyak miripnya; dipakai hanya bila tidak ada kata lain.
 function meaningfulWords(keyword: string): string[] {
     return keywordWords(keyword).filter((word) => word.length >= FUZZY_MIN_WORD_LENGTH)
+}
+
+/**
+ * Kata keterangan yang ada di judul ratusan situs ("Bandar Togel Online Terbaik Terpercaya"). Cocok di
+ * kata ini saja tidak berarti situsnya berkaitan, jadi tidak dipakai saat mencari sebagian kata:
+ * "simcard terbaik" tidak boleh menampilkan semua situs yang "terbaik".
+ */
+const DESCRIPTIVE_WORDS = new Set([
+    'terbaik',
+    'terbaru',
+    'termurah',
+    'terpercaya',
+    'terbesar',
+    'terlengkap',
+    'tercepat',
+    'terpopuler',
+    'terkenal',
+    'termudah',
+    'terupdate',
+    'terbagus',
+    'terlaris',
+    'terhebat',
+    'teraman',
+    'terjamin',
+    'terkini',
+    'baik',
+    'bagus',
+    'murah',
+    'baru',
+    'gratis',
+    'online',
+    'aman',
+    'cepat',
+    'mudah',
+    'lengkap',
+    'populer',
+    'paling',
+    'hari',
+    'ini',
+    'cara',
+    'harga',
+    'review',
+    'rekomendasi',
+    'indonesia',
+    'untuk',
+    'dan',
+    'yang',
+    'dari',
+    'dengan',
+    'atau',
+    'top',
+    'best',
+    'new',
+    'free',
+    'cheap',
+    // Kata tanya dan kata sambung: "siapa juara moto gp" adalah pertanyaan, bukan nama situs.
+    'siapa',
+    'apa',
+    'apakah',
+    'bagaimana',
+    'gimana',
+    'kapan',
+    'dimana',
+    'mana',
+    'berapa',
+    'kenapa',
+    'mengapa',
+    'di',
+    'ke',
+    'ya',
+    'yg',
+    'the',
+    'of',
+])
+
+// Lebih dari ini, kata kunci berupa kalimat atau pertanyaan; satu kata yang cocok tidak mewakilinya.
+const PARTIAL_MAX_WORDS = 2
+
+/**
+ * Kata yang dipakai untuk mencari sebagian kata: kata isi tanpa kata keterangan, kata tanya, dan kata
+ * sambung. Kosong bila kata kunci hanya satu kata (sudah dicoba oleh pencarian persis), hanya berisi kata
+ * keterangan, atau berupa kalimat/pertanyaan dengan lebih dari PARTIAL_MAX_WORDS kata isi.
+ */
+export function partialSearchWords(keyword: string): string[] {
+    const words = keywordWords(keyword)
+
+    if (words.length < 2) {
+        return []
+    }
+
+    // Kata dua huruf ("gp") ikut dihitung sebagai kata isi walau terlalu pendek untuk dicari.
+    const contentWords = [
+        ...new Set(words.filter((word) => word.length >= 2 && !DESCRIPTIVE_WORDS.has(word))),
+    ]
+
+    if (contentWords.length > PARTIAL_MAX_WORDS) {
+        return []
+    }
+
+    return contentWords.filter((word) => word.length >= FUZZY_MIN_WORD_LENGTH)
 }
 
 function fuzzyWords(keyword: string): string[] {
@@ -205,7 +308,7 @@ export default class SearchService {
                 effectiveKeyword = corrected
                 correctedQuery = corrected
             } else {
-                const fuzzyMatches = this.fuzzyQuery(keyword)
+                const { matches: fuzzyMatches } = await this.fuzzyQuery(keyword)
                 const related = (await this.hasAny(fuzzyMatches))
                     ? null
                     : this.relatedQuery(keyword)
@@ -343,47 +446,84 @@ export default class SearchService {
 
     /**
      * Situs yang memuat salah satu kata, mis. "mawar toto" menampilkan situs toto bila tidak ada situs
-     * "mawar toto". Hanya untuk dua kata bermakna atau lebih; satu kata sudah dicoba oleh pencarian persis.
+     * "mawar toto". Kata harus ada di alamat situs atau tag-nya, bukan sekadar di judul atau deskripsi:
+     * "hiburan anak anak" tidak boleh menampilkan situs togel yang judul artikelnya memuat "Hiburan".
+     * Kata keterangan ("terbaik", "murah") dilewati, jadi "simcard terbaik" hanya mencari "simcard".
      */
     private relatedQuery(keyword: string): { matches: DomainQuery; keyword: string } | null {
-        const words = meaningfulWords(keyword)
+        const words = partialSearchWords(keyword)
 
-        if (words.length < 2) {
+        if (words.length === 0) {
             return null
         }
 
+        const hostContains = `${compactColumn('domains.host')} LIKE ?`
+        const hostBindings = words.map((word) => `%${word}%`)
+        const tagPatterns = words.map(containedWordPattern)
+        const tagContains =
+            'EXISTS (SELECT 1 FROM domain_tag INNER JOIN tags ON tags.id = domain_tag.tag_id' +
+            ' WHERE domain_tag.domain_id = domains.id' +
+            ` AND (${words.map(() => `${wordColumn('tags.name')} ~ ?`).join(' OR ')}))`
+        // Skor = jumlah kata yang ada di alamat situs: "mawar toto" menaruh situs yang memuat keduanya di atas.
+        const matchedWords = words
+            .map(() => `(CASE WHEN ${hostContains} THEN 1 ELSE 0 END)`)
+            .join(' + ')
+
         // websearch_to_tsquery membaca "or" sebagai ATAU, sehingga sorotan juga menandai setiap kata.
         const anyWord = words.join(' or ')
+        const matches = this.baseQuery()
+            .where((query) => {
+                query
+                    .whereRaw(`(${words.map(() => hostContains).join(' OR ')})`, hostBindings)
+                    .orWhereRaw(tagContains, tagPatterns)
+            })
+            .select(db.raw(`${matchedWords} AS score, 1 AS match_tier`, hostBindings))
 
-        return { matches: this.fullTextQuery(anyWord, words), keyword: anyWord }
+        return { matches, keyword: anyWord }
     }
 
-    // Dipakai bila pencarian persis tidak menemukan apa pun, misalnya karena salah ketik.
     /**
-     * Setiap kata kunci harus mirip dengan salah satu kata di judul atau alamat situs; skor adalah
-     * rata-rata kemiripan semua kata. Hanya FUZZY_MAX_RESULTS situs termirip yang diambil.
+     * Dipakai bila pencarian persis tidak menemukan apa pun, misalnya karena salah ketik. Setiap kata
+     * kunci harus salah ketik dari salah satu kata di judul atau alamat situs; skor adalah rata-rata
+     * kemiripan semua kata. Hanya FUZZY_MAX_RESULTS situs termirip yang diambil.
+     * Dibungkus objek: query Lucid bisa di-await, jadi mengembalikannya langsung dari fungsi async akan
+     * menjalankannya.
      */
-    private fuzzyQuery(keyword: string): DomainQuery {
+    private async fuzzyQuery(keyword: string): Promise<{ matches: DomainQuery }> {
         const words = fuzzyWords(keyword)
         const wordSimilarity =
             'greatest(word_similarity(?, domains.title), word_similarity(?, domains.host))'
         const score = `(${words.map(() => wordSimilarity).join(' + ')}) / ${words.length}`
         const scoreBindings = words.flatMap((word) => [word, word])
 
-        const closest = this.baseQuery().clearSelect().select('domains.id')
+        // Trigram menyaring calon dengan cepat lewat indeks; batas salah ketik memastikan calon itu memang
+        // salah ketik, bukan kata lain yang kebetulan mirip ("udang" bukan "udara").
+        const candidates = this.baseQuery()
+            .clearSelect()
+            .select('domains.id', 'domains.title', 'domains.host')
 
         for (const word of words) {
-            closest.whereRaw(`${wordSimilarity} > ?`, [word, word, FUZZY_THRESHOLD])
+            candidates.whereRaw(`${wordSimilarity} > ?`, [word, word, FUZZY_THRESHOLD])
         }
 
-        closest
+        const rows = await candidates
             .orderByRaw(`${score} DESC`, scoreBindings)
             .orderBy('domains.id', 'asc')
-            .limit(FUZZY_MAX_RESULTS)
+            .limit(FUZZY_CANDIDATES)
+        const closestIds = rows
+            .filter((domain) => {
+                const candidateWords = textWords(`${domain.title} ${domain.host}`)
 
-        return this.baseQuery()
-            .whereIn('domains.id', closest)
-            .select(db.raw(`${score} AS score, 0 AS match_tier`, scoreBindings))
+                return words.every((word) => isTypoOf(word, candidateWords))
+            })
+            .slice(0, FUZZY_MAX_RESULTS)
+            .map((domain) => domain.id)
+
+        return {
+            matches: this.baseQuery()
+                .whereIn('domains.id', closestIds)
+                .select(db.raw(`${score} AS score, 0 AS match_tier`, scoreBindings)),
+        }
     }
 
     /**

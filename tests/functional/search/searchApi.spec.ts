@@ -298,12 +298,59 @@ test.group('API pencarian', (group) => {
         )
     })
 
+    test('kata keterangan saja tidak membuat situs cocok sebagian', async ({ client, assert }) => {
+        await createDomain({ title: 'YOKTOGEL Bandar Togel Online Terbaik', host: 'yok.test' })
+        const shop = await createDomain({ title: 'Toko Simcard Cantik', host: 'simcard.test' })
+
+        // Situs togel "Terbaik" tidak berkaitan dengan simcard; yang cocok hanya toko simcard.
+        const response = await search(client).get(
+            '/api/v1/search-results?q=simcard%20terbaik&exact=true'
+        )
+
+        response.assertStatus(200)
+        assert.isTrue(response.body().data.is_partial)
+        assert.deepEqual(
+            (response.body().data.items as ResultItem[]).map((item) => item.id),
+            [Number(shop.id)]
+        )
+
+        // Tanpa situs simcard sama sekali, tidak ada situs yang ditampilkan (hasil web yang dipakai).
+        const none = await search(client).get('/api/v1/search-results?q=pulsa%20terbaik&exact=true')
+        assert.lengthOf(none.body().data.items, 0)
+    })
+
+    test('nama mirip hanya untuk salah ketik, bukan kata lain yang mirip', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({
+            title: 'Buka LINETOGEL di udara.linetogel662.life',
+            host: 'udara.linetogel662.life',
+        })
+        const shop = await createDomain({ title: 'Lazada Indonesia', host: 'lazada.test' })
+
+        // "udang" bukan salah ketik "udara"; "terpercaya" tidak ikut dicari.
+        const shrimp = await search(client).get(
+            '/api/v1/search-results?q=udang%20terpercaya&exact=true'
+        )
+        assert.lengthOf(shrimp.body().data.items, 0)
+
+        const typo = await search(client).get('/api/v1/search-results?q=lazda&exact=true')
+        assert.isTrue(typo.body().data.is_fuzzy)
+        assert.deepEqual(
+            (typo.body().data.items as ResultItem[]).map((item) => item.id),
+            [Number(shop.id)]
+        )
+    })
+
     test('menampilkan situs yang memuat sebagian kata bila tidak ada yang memuat semuanya', async ({
         client,
         assert,
     }) => {
-        await createDomain({ title: 'DANATOTO Bandar', host: 'linklist.test' })
-        await createDomain({ title: 'Situs Toto Resmi', host: 'resmi.test' })
+        await createDomain({ title: 'DANATOTO Bandar', host: 'danatoto.test' })
+        await createDomain({ title: 'Situs Toto Resmi', host: 'situs-toto.test' })
+        // Hanya judulnya yang memuat "Toto"; sebagian kata harus ada di alamat situs atau tag-nya.
+        await createDomain({ title: 'Prediksi Toto Hari Ini', host: 'prediksi.test' })
         await createDomain({ title: 'Kopi Nusantara', host: 'kopinusantara.id' })
 
         const response = await search(client).get(
@@ -316,15 +363,43 @@ test.group('API pencarian', (group) => {
         assert.isFalse(payload.is_fuzzy)
         assert.sameMembers(
             (payload.items as ResultItem[]).map((item) => item.host),
-            ['linklist.test', 'resmi.test']
+            ['danatoto.test', 'situs-toto.test']
         )
 
         const fullMatch = await search(client).get('/api/v1/search-results?q=toto%20bandar')
         assert.isFalse(fullMatch.body().data.is_partial)
         assert.sameMembers(
             (fullMatch.body().data.items as ResultItem[]).map((item) => item.host),
-            ['linklist.test']
+            ['danatoto.test']
         )
+    })
+
+    test('kalimat dan pertanyaan tidak dicocokkan dengan satu katanya', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({
+            title: 'Antisipasi Twin PULITOTO - Bayaran Hiburan Prize 123',
+            host: 'pulitoto002.test',
+        })
+        await createDomain({ title: 'JUARA88 - Bandar Togel Online', host: 'juara88.test' })
+        const tagged = await createDomain({ title: 'Taman Bermain Ceria', host: 'ceria.test' })
+        await attachTag(tagged, 'hiburan anak')
+
+        // "Hiburan" hanya ada di judul artikel togel, bukan di alamat atau tag-nya.
+        const children = await search(client).get(
+            '/api/v1/search-results?q=hiburan%20anak%20anak&exact=true'
+        )
+        assert.deepEqual(
+            (children.body().data.items as ResultItem[]).map((item) => item.host),
+            ['ceria.test']
+        )
+
+        // Pertanyaan dengan tiga kata isi atau lebih: tidak ada situs yang cocok sebagian, hasil web dipakai.
+        const question = await search(client).get(
+            '/api/v1/search-results?q=siapa%20juara%20moto%20gp&exact=true'
+        )
+        assert.lengthOf(question.body().data.items, 0)
     })
 
     test('kata umum seperti "situs" diabaikan, tetapi brand yang memuatnya tampil paling atas', async ({

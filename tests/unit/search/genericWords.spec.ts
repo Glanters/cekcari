@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import { withoutGenericWords } from '#services/SearchService'
+import { partialSearchWords, withoutGenericWords } from '#services/SearchService'
 
 test.group('Kata umum di kata kunci', () => {
     test('membuang kata umum beserta tanda baca yang menempel', ({ assert }) => {
@@ -26,5 +26,21 @@ test.group('Kata umum di kata kunci', () => {
         assert.equal(withoutGenericWords('situstoto'), 'situstoto')
         assert.equal(withoutGenericWords('weblink kopi'), 'weblink kopi')
         assert.equal(withoutGenericWords('oregano'), 'oregano')
+    })
+})
+
+test.group('Kata untuk pencarian sebagian kata', () => {
+    test('melewati kata keterangan yang ada di judul banyak situs', ({ assert }) => {
+        assert.deepEqual(partialSearchWords('simcard terbaik'), ['simcard'])
+        assert.deepEqual(partialSearchWords('Harga Simcard Murah Terbaru'), ['simcard'])
+        assert.deepEqual(partialSearchWords('mawar toto'), ['mawar', 'toto'])
+    })
+
+    test('tidak mencari sebagian kata untuk satu kata atau kata keterangan saja', ({ assert }) => {
+        assert.deepEqual(partialSearchWords('simcard'), [])
+        assert.deepEqual(partialSearchWords('murah terbaik'), [])
+        // Pertanyaan atau kalimat dengan lebih dari dua kata isi ("gp" ikut dihitung).
+        assert.deepEqual(partialSearchWords('siapa juara moto gp'), [])
+        assert.deepEqual(partialSearchWords('hiburan anak anak'), ['hiburan', 'anak'])
     })
 })
