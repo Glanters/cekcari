@@ -2,4 +2,4 @@
 export const APP_NAME = 'carikan.id';
 
 // Keterangan kecil di bawah nama merek pada logo.
-export const APP_TAGLINE = 'Find everything right here';
+export const APP_TAGLINE = 'Browser terbaik dan tercepat';
