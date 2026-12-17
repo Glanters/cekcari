@@ -457,6 +457,56 @@ test.group('API pencarian', (group) => {
         )
     })
 
+    test('brand yang diketik lengkap hanya menampilkan situs bernama itu, bukan yang cocok lewat tag atau frasa umum', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({ title: 'Login SITUSTOTO', host: 'situstoto92.test' })
+        await createDomain({ title: 'Daftar Resmi', host: 'situstoto86.test' })
+        // "Situs Toto" sebagai dua kata di judul atau tag adalah frasa umum, bukan brand SITUSTOTO.
+        await createDomain({ title: 'LINETOGEL - Situs Toto Online', host: 'line1.test' })
+        const tagged = await createDomain({ title: 'LINETOGEL Mirror', host: 'line2.test' })
+        await attachTag(tagged, 'situs toto')
+        const pageOnly = await createDomain({ title: 'Situs Lain', host: 'lain.test' })
+        await createPage(pageOnly, {
+            url: 'https://lain.test/info',
+            title: 'Situstoto Info',
+            content: 'Isi halaman.',
+        })
+
+        for (const keyword of ['situstoto', 'SITUSTOTO', 'login%20situstoto']) {
+            for (const seed of [1, 2, 3]) {
+                const response = await search(client).get(
+                    `/api/v1/search-results?q=${keyword}&exact=true&seed=${seed}`
+                )
+                const payload = response.body().data
+
+                assert.sameMembers(
+                    (payload.items as ResultItem[]).map((item) => item.host),
+                    ['situstoto92.test', 'situstoto86.test'],
+                    keyword
+                )
+                assert.equal(payload.pagination.total, 2, keyword)
+            }
+        }
+    })
+
+    test('brand yang belum terdaftar tetap menampilkan situs yang cocok lewat frasa atau tag', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({ title: 'LINETOGEL - Situs Toto Online', host: 'line1.test' })
+        const tagged = await createDomain({ title: 'LINETOGEL Mirror', host: 'line2.test' })
+        await attachTag(tagged, 'situs toto')
+
+        const response = await search(client).get('/api/v1/search-results?q=situstoto&exact=true')
+
+        assert.sameMembers(
+            (response.body().data.items as ResultItem[]).map((item) => item.host),
+            ['line1.test', 'line2.test']
+        )
+    })
+
     test('kata kunci rapat di bawah 4 huruf tidak dicari di dalam kata', async ({
         client,
         assert,

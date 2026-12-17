@@ -22,6 +22,9 @@ const TS_QUERY =
 // Kata kunci yang dirapatkan lebih pendek dari ini tidak dicari di dalam kata: "web" atau "top" akan
 // cocok dengan terlalu banyak nama situs.
 const COMPACT_MIN_LENGTH = 4
+// Satu kata sepanjang ini atau lebih dianggap nama brand yang diketik lengkap (mis. "situstoto"). Kata
+// yang lebih pendek ("toto", "kopi") terlalu umum untuk menyembunyikan situs yang cocok lewat tag atau halaman.
+const BRAND_MIN_LENGTH = 6
 const FUZZY_THRESHOLD = 0.4
 // Jalan terakhir hanya menampilkan situs yang paling mirip, bukan semua situs yang kebetulan berbagi
 // satu kata umum (mis. ratusan situs bernama "togel ..." untuk pencarian "togel onlen").
@@ -41,6 +44,11 @@ const MAX_RELATED_PAGES = 3
 // Kandidat lebih banyak dari yang ditampilkan, karena halaman yang isinya kembar dengan hasil lain dilewati.
 const RELATED_PAGE_CANDIDATES = 8
 const HEADLINE_OPTIONS = `StartSel=${HIGHLIGHT_START}, StopSel=${HIGHLIGHT_END}`
+
+// Kata kunci ada di nama situs (judul) atau alamatnya (host), bukan tag atau halamannya.
+const NAME_MATCH = `ts_filter(domains.search_vector, '{a,b}') @@ ${TS_QUERY}`
+
+type RawCondition = { sql: string; bindings: string[] }
 
 type DomainQuery = ModelQueryBuilderContract<typeof Domain, Domain>
 
@@ -291,6 +299,12 @@ export default class SearchService {
         const typedCompact = compactKeyword(typedKeyword)
         const brand = typedCompact === compactKeyword(keyword) ? null : typedCompact
         let matches = this.fullTextQuery(keyword, [keyword], brand)
+        const brandCondition = await this.brandCondition(keyword)
+
+        if (brandCondition) {
+            matches = matches.whereRaw(brandCondition.sql, brandCondition.bindings)
+        }
+
         let effectiveKeyword = keyword
         let correctedQuery: string | null = null
         let isFuzzy = false
@@ -355,6 +369,46 @@ export default class SearchService {
     }
 
     /**
+     * Brand yang diketik lengkap sebagai satu kata (mis. "situstoto"): bila ada situs yang namanya (judul atau
+     * alamat) memuat brand itu, hanya situs itu yang ditampilkan. Situs yang cocok lewat tag, judul halaman,
+     * atau frasa umum seperti "Situs Toto" (mis. ratusan cermin LINETOGEL) tidak ikut. Null bila tidak ada
+     * situs bernama itu, sehingga pencarian tetap melebar seperti biasa.
+     */
+    private async brandCondition(keyword: string): Promise<RawCondition | null> {
+        const compact = compactKeyword(keyword)
+
+        if (
+            keywordWords(keyword).length !== 1 ||
+            compact === null ||
+            compact.length < BRAND_MIN_LENGTH
+        ) {
+            return null
+        }
+
+        // "situstoto" = kata umum "situs" + "toto": di judul lain, "Situs Toto" hanya frasa umum, bukan brand
+        // itu. Brand tanpa kata umum di depannya ("togelon") tetap cocok dengan tulisan berspasi ("Togel On").
+        const isGenericPrefixed = GENERIC_WORDS.some(
+            (word) => compact.startsWith(word) && compact.length > word.length
+        )
+        const condition: RawCondition = {
+            sql: `(${NAME_MATCH} OR ${compactColumn('domains.host')} LIKE ? OR ${wordColumn('domains.title')} ~ ?)`,
+            bindings: [
+                keyword,
+                `%${compact}%`,
+                isGenericPrefixed ? compact : containedWordPattern(compact),
+            ],
+        }
+        const probe = await this.baseQuery()
+            .clearSelect()
+            .select('domains.id')
+            .whereRaw(condition.sql, condition.bindings)
+            .limit(1)
+            .pojo()
+
+        return probe.length > 0 ? condition : null
+    }
+
+    /**
      * Situs hanya ikut bila kata kuncinya ada di nama situs (judul), alamat (host), tag, atau judul salah
      * satu halamannya. Deskripsi dan isi halaman cukup menambah skor, tidak bisa memasukkan situs sendirian:
      * menu link-in-bio ("... TELEGRAM YOUTUBE ...") dan halaman buku mimpi situs togel menyebut hampir
@@ -396,7 +450,7 @@ export default class SearchService {
             compacts.length === 0
                 ? 'false'
                 : `(${compacts.map(() => `${wordColumn('tags.name')} ~ ?`).join(' OR ')})`
-        const nameMatch = `ts_filter(domains.search_vector, '{a,b}') @@ ${TS_QUERY}`
+        const nameMatch = NAME_MATCH
 
         return this.baseQuery()
             .joinRaw(
