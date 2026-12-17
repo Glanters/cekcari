@@ -27,7 +27,7 @@ const isPartial = ref(false);
 const correctedQuery = ref(null);
 const isLoading = ref(false);
 const errorMessage = ref('');
-// Hasil web luar, hanya bila carikan.id tidak punya situs yang berkaitan (atau hanya tebakan nama mirip).
+// Hasil web luar, disambung di bawah situs carikan.id pada halaman pertama dan tampil seperti hasil biasa.
 const webResults = ref([]);
 let latestRequestId = 0;
 
@@ -65,10 +65,14 @@ async function loadResults() {
 
         const payload = response.data.data;
         const hasOwnResults = payload.items.length > 0 || payload.promoted !== null;
-        // Situs carikan.id yang berkaitan (semua atau sebagian kata cocok) sudah cukup; nama mirip hanya
-        // tebakan, jadi hasil web tetap disambung di bawahnya. Kata blokir dari panel tidak pernah ke web.
+        // Hasil web disambung di bawah situs carikan.id supaya hasilnya lebih banyak ("bubur ayam" dengan
+        // 2 situs tetap mendapat hasil web). Bila situs carikan.id masih ada di halaman berikutnya, pengunjung
+        // menelusuri itu dulu; nama mirip dan sebagian kata hanya tebakan, jadi tetap disambung.
+        // Kata blokir dari panel tidak pernah ke web.
         const needsWebResults =
-            payload.allows_web_results && currentPage.value === 1 && (!hasOwnResults || payload.is_fuzzy);
+            payload.allows_web_results &&
+            currentPage.value === 1 &&
+            (payload.pagination.last_page <= 1 || payload.is_fuzzy || payload.is_partial);
         const webKeyword = payload.corrected_query ?? keyword.value;
 
         // Tanpa situs carikan.id, tetap dalam keadaan memuat sampai hasil web datang supaya halaman

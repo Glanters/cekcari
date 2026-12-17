@@ -250,6 +250,36 @@ test.group('API pencarian', (group) => {
         }
     })
 
+    test('ujung satu kata yang tersambung ke kata berikutnya tidak dianggap cocok', async ({
+        client,
+        assert,
+    }) => {
+        // Tanpa spasi judul ini memuat "...terpercAYAMenuju...", tetapi tidak ada hubungannya dengan ayam.
+        await createDomain({
+            title: 'Hometogel Official Landingpage! Jalur Terpercaya Menuju Kemenangan',
+            host: 'landing.test',
+        })
+        const tagged = await createDomain({ title: 'Situs Nanas', host: 'nanas.test' })
+        await attachTag(tagged, 'percaya menang')
+        const across = await createDomain({ title: 'Ternak Ayam Kampung', host: 'ternak.test' })
+
+        const unrelated = await search(client).get('/api/v1/search-results?q=ayam&exact=true')
+        assert.deepEqual(
+            (unrelated.body().data.items as ResultItem[]).map((item) => item.host),
+            ['ternak.test']
+        )
+
+        const tagResponse = await search(client).get('/api/v1/search-results?q=yamen&exact=true')
+        assert.lengthOf(tagResponse.body().data.items, 0)
+
+        // Mulai di awal kata tetap boleh melewati spasi.
+        const joined = await search(client).get('/api/v1/search-results?q=ayamkampung&exact=true')
+        assert.deepEqual(
+            (joined.body().data.items as ResultItem[]).map((item) => item.id),
+            [Number(across.id)]
+        )
+    })
+
     test('menampilkan situs yang memuat sebagian kata bila tidak ada yang memuat semuanya', async ({
         client,
         assert,
@@ -287,6 +317,10 @@ test.group('API pencarian', (group) => {
         await createDomain({ title: 'DANATOTO Bandar', host: 'linklist.test' })
         await createDomain({ title: 'TVTOTO Agen', host: 'tv.test' })
         await createDomain({ title: 'Situs Kopi', host: 'kopi.test' })
+        // Menyebut "Situs Toto" sebagai dua kata bukan brand SITUSTOTO, jadi tidak ikut slot teratas.
+        await createDomain({ title: 'LINETOGEL - Situs Toto Online', host: 'line1.test' })
+        await createDomain({ title: 'LINETOGEL - Situs Toto Online', host: 'line2.test' })
+        await createDomain({ title: 'LINETOGEL - Situs Toto Online', host: 'line3.test' })
 
         for (const seed of [1, 2, 3, 4, 5]) {
             const response = await search(client).get(
@@ -299,10 +333,28 @@ test.group('API pencarian', (group) => {
             assert.isFalse(payload.is_fuzzy)
             assert.sameMembers(
                 items.map((item) => item.host),
-                ['situstoto92.test', 'linklist.test', 'tv.test']
+                [
+                    'situstoto92.test',
+                    'linklist.test',
+                    'tv.test',
+                    'line1.test',
+                    'line2.test',
+                    'line3.test',
+                ]
             )
             assert.equal(items[0].id, Number(brand.id))
         }
+
+        // Dengan tanda hubung pun tidak berubah menjadi "kecuali toto".
+        const hyphenated = await search(client).get(
+            '/api/v1/search-results?q=situs-toto&exact=true'
+        )
+        const hyphenatedItems = hyphenated.body().data.items as ResultItem[]
+        assert.notInclude(
+            hyphenatedItems.map((item) => item.host),
+            'kopi.test'
+        )
+        assert.equal(hyphenatedItems[0].id, Number(brand.id))
 
         // Kata kunci yang isinya hanya kata umum tetap dicari apa adanya.
         const genericOnly = await search(client).get('/api/v1/search-results?q=situs&exact=true')

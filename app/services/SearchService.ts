@@ -27,6 +27,13 @@ const FUZZY_THRESHOLD = 0.4
 const FUZZY_MAX_RESULTS = 30
 const FUZZY_MAX_WORDS = 6
 const FUZZY_MIN_WORD_LENGTH = 3
+/**
+ * Nilai tambah skor bila judul salah satu halaman situs cocok, setara ts_rank satu kata cocok di judul.
+ * Sengaja tetap: ts_rank atas search_vector halaman harus membaca seluruh isi teksnya, dan situs cermin
+ * dengan puluhan ribu halaman berjudul sama ("LINETOGEL - Situs Toto ...") membuat satu pencarian
+ * makan waktu berdetik-detik.
+ */
+const PAGE_TITLE_SCORE = 0.06
 const MAX_RELATED_PAGES = 3
 // Kandidat lebih banyak dari yang ditampilkan, karena halaman yang isinya kembar dengan hasil lain dilewati.
 const RELATED_PAGE_CANDIDATES = 8
@@ -117,17 +124,25 @@ const GENERIC_WORDS = [
     'resmi',
     'official',
 ]
+// Tanda baca yang menempel ikut dibuang: sisa "-" dari "situs-toto" dibaca websearch_to_tsquery sebagai
+// "kecuali toto", sehingga hampir semua situs justru tampil.
 const GENERIC_WORD_PATTERN = new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:${GENERIC_WORDS.join('|')})(?![\\p{L}\\p{N}])`,
+    `[^\\p{L}\\p{N}\\s]*(?<![\\p{L}\\p{N}])(?:${GENERIC_WORDS.join('|')})(?![\\p{L}\\p{N}])[^\\p{L}\\p{N}\\s]*`,
     'giu'
 )
+// "or" di awal atau akhir bukan lagi operator ATAU dan akan jadi kata wajib ("situs or toto").
+const DANGLING_OR_PATTERN = /^(?:or\s+)+|(?:\s+or)+$/gi
 
 /**
- * Kata kunci tanpa kata umum: "situs toto" menjadi "toto". Bila isinya hanya kata umum (mis. "situs"
- * atau "link alternatif"), kata kunci dipakai apa adanya agar tetap ada yang dicari.
+ * Kata kunci tanpa kata umum: "situs toto" dan "situs-toto" menjadi "toto". Bila isinya hanya kata
+ * umum (mis. "situs" atau "link alternatif"), kata kunci dipakai apa adanya agar tetap ada yang dicari.
  */
 export function withoutGenericWords(keyword: string): string {
-    const stripped = keyword.replace(GENERIC_WORD_PATTERN, ' ').replace(/\s+/g, ' ').trim()
+    const stripped = keyword
+        .replace(GENERIC_WORD_PATTERN, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(DANGLING_OR_PATTERN, '')
 
     return /[\p{L}\p{N}]/u.test(stripped) ? stripped : keyword
 }
@@ -135,6 +150,20 @@ export function withoutGenericWords(keyword: string): string {
 // Pasangan SQL untuk compactKeyword, agar "DANA TOTO" dan "danatoto.com" bisa dicocokkan dengan LIKE.
 function compactColumn(column: string): string {
     return `regexp_replace(lower(${column}), '[^[:alnum:]]+', '', 'g')`
+}
+
+// Seperti compactColumn, tetapi spasi dipertahankan sehingga kata yang terpisah tidak menyatu.
+function wordColumn(column: string): string {
+    return `regexp_replace(lower(${column}), '[^[:alnum:][:space:]]+', '', 'g')`
+}
+
+/**
+ * Pola regex untuk wordColumn: kata kunci di dalam satu kata ("toto" di DANATOTO), atau mulai di awal
+ * kata lalu boleh melewati spasi ("situstoto" di "Situs Toto"). Potongan ujung satu kata yang tersambung
+ * ke kata berikutnya tidak dihitung: "Terpercaya Menuju" bukan "ayam" walau tanpa spasi memuat "ayam".
+ */
+export function containedWordPattern(compact: string): string {
+    return `${compact}|(^|[[:space:]])${[...compact].join('[[:space:]]*')}`
 }
 
 export default class SearchService {
@@ -155,7 +184,8 @@ export default class SearchService {
     ): Promise<SearchOutcome> {
         const keyword = withoutGenericWords(typedKeyword)
         // Kata umum bisa jadi bagian nama brand: "situs toto" juga harus menaruh SITUSTOTO paling atas.
-        const brand = keyword === typedKeyword ? null : compactKeyword(typedKeyword)
+        const typedCompact = compactKeyword(typedKeyword)
+        const brand = typedCompact === compactKeyword(keyword) ? null : typedCompact
         let matches = this.fullTextQuery(keyword, [keyword], brand)
         let effectiveKeyword = keyword
         let correctedQuery: string | null = null
@@ -225,7 +255,7 @@ export default class SearchService {
      * satu halamannya. Deskripsi dan isi halaman cukup menambah skor, tidak bisa memasukkan situs sendirian:
      * menu link-in-bio ("... TELEGRAM YOUTUBE ...") dan halaman buku mimpi situs togel menyebut hampir
      * semua kata umum, sehingga ratusan situs tak terkait muncul dan menutupi hasil web untuk "youtube"
-     * atau "kopi". Skor = kecocokan data situs + kecocokan halaman terbaik + kecocokan tag.
+     * atau "kopi". Skor = kecocokan data situs + nilai tetap bila ada judul halaman yang cocok + kecocokan tag.
      *
      * Nama, alamat, dan tag juga dicocokkan tanpa spasi di dalam kata (lihat compactKeyword), sehingga
      * "toto" maupun "to to" menemukan DANATOTO dan linetoto.com. Kecocokan ini ditaruh di bawah kecocokan
@@ -236,28 +266,32 @@ export default class SearchService {
         containedTerms: string[] = [keyword],
         brand: string | null = null
     ): DomainQuery {
+        // Spasi di judul tidak dibuang: "LINETOGEL - Situs Toto Online" bukan brand SITUSTOTO, sedangkan
+        // "SITUS-TOTO" dan situs-toto.com tetap cocok.
         const brandMatch = brand
-            ? `(${compactColumn('domains.title')} LIKE ? OR ${compactColumn('domains.host')} LIKE ?)`
+            ? `(${wordColumn('domains.title')} LIKE ? OR ${wordColumn('domains.host')} LIKE ?)`
             : 'false'
         const brandBindings = brand ? [`%${brand}%`, `%${brand}%`] : []
-        const patterns = containedTerms
-            .map(compactKeyword)
-            .filter((compact) => compact !== null)
-            .map((compact) => `%${compact}%`)
+        const compacts = containedTerms.map(compactKeyword).filter((compact) => compact !== null)
+        const wordPatterns = compacts.map(containedWordPattern)
+        // Alamat situs tidak punya spasi, jadi cukup dicari di dalam teksnya ("linetoto.com").
         const domainContains =
-            patterns.length === 0
+            compacts.length === 0
                 ? 'false'
-                : `(${patterns
+                : `(${compacts
                       .map(
                           () =>
-                              `${compactColumn('domains.title')} LIKE ? OR ${compactColumn('domains.host')} LIKE ?`
+                              `${wordColumn('domains.title')} ~ ? OR ${compactColumn('domains.host')} LIKE ?`
                       )
                       .join(' OR ')})`
-        const domainContainsBindings = patterns.flatMap((pattern) => [pattern, pattern])
+        const domainContainsBindings = compacts.flatMap((compact, index) => [
+            wordPatterns[index],
+            `%${compact}%`,
+        ])
         const tagContains =
-            patterns.length === 0
+            compacts.length === 0
                 ? 'false'
-                : `(${patterns.map(() => `${compactColumn('tags.name')} LIKE ?`).join(' OR ')})`
+                : `(${compacts.map(() => `${wordColumn('tags.name')} ~ ?`).join(' OR ')})`
         const nameMatch = `ts_filter(domains.search_vector, '{a,b}') @@ ${TS_QUERY}`
 
         return this.baseQuery()
@@ -265,11 +299,11 @@ export default class SearchService {
                 'LEFT JOIN (' +
                     // title_vector berindeks GIN; ts_filter(search_vector, '{a}') tidak bisa memakai indeks
                     // dan membuat setiap pencarian memindai seluruh isi halaman.
-                    `SELECT pages.domain_id, max(ts_rank(pages.title_vector, ${TS_QUERY})) AS page_rank FROM pages` +
+                    'SELECT pages.domain_id FROM pages' +
                     ` WHERE pages.title_vector @@ ${TS_QUERY}` +
                     ' GROUP BY pages.domain_id' +
                     ') AS page_hits ON page_hits.domain_id = domains.id',
-                [keyword, keyword]
+                [keyword]
             )
             .joinRaw(
                 'LEFT JOIN (' +
@@ -279,7 +313,7 @@ export default class SearchService {
                     ` WHERE to_tsvector('simple', tags.name) @@ ${TS_QUERY} OR ${tagContains}` +
                     ' GROUP BY domain_tag.domain_id' +
                     ') AS tag_hits ON tag_hits.domain_id = domains.id',
-                [keyword, keyword, ...patterns]
+                [keyword, keyword, ...wordPatterns]
             )
             .where((query) => {
                 query
@@ -292,7 +326,7 @@ export default class SearchService {
             .select(
                 db.raw(
                     `ts_rank(domains.search_vector, ${TS_QUERY})` +
-                        ' + coalesce(page_hits.page_rank, 0) * 0.5' +
+                        ` + CASE WHEN page_hits.domain_id IS NULL THEN 0 ELSE ${PAGE_TITLE_SCORE} END` +
                         ' + coalesce(tag_hits.tag_matches, 0) * 0.3 AS score,' +
                         // 0 = nama atau alamat memuat seluruh ketikan termasuk kata umum (brand);
                         // 1 = kata di nama, alamat, atau tag cocok; 2 = cocok di dalam kata saja;
