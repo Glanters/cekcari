@@ -171,11 +171,13 @@ test.group('SEO dan kerangka halaman', (group) => {
         const sitemap = await search(client).get('/sitemap.xml')
         sitemap.assertStatus(200)
         assert.equal(sitemap.header('content-type'), 'application/xml; charset=UTF-8')
+        assert.equal(sitemap.header('x-robots-tag'), 'noindex')
         assert.include(sitemap.text(), '<sitemapindex')
         assert.include(sitemap.text(), '<loc>https://cekcari.com/sitemaps/halaman.xml</loc>')
 
         const pages = await search(client).get('/sitemaps/halaman.xml')
         pages.assertStatus(200)
+        assert.equal(pages.header('x-robots-tag'), 'noindex')
         assert.include(pages.text(), '<loc>https://cekcari.com/</loc>')
         assert.include(pages.text(), '<loc>https://cekcari.com/pasang-aplikasi</loc>')
         assert.include(pages.text(), '<loc>https://cekcari.com/situs</loc>')

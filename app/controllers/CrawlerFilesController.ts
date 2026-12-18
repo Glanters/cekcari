@@ -143,8 +143,15 @@ export default class CrawlerFilesController {
               }))
     }
 
+    /**
+     * Sitemap dibaca Google sebagai daftar alamat, bukan halaman untuk hasil pencarian. noindex
+     * mencegah file XML-nya ikut muncul di Google tanpa mengganggu pembacaannya sebagai sitemap.
+     */
     private sendXml(response: HttpContext['response'], document: string) {
-        return response.header('Content-Type', 'application/xml; charset=UTF-8').send(document)
+        return response
+            .header('Content-Type', 'application/xml; charset=UTF-8')
+            .header('X-Robots-Tag', 'noindex')
+            .send(document)
     }
 }
 
