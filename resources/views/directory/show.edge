@@ -34,7 +34,7 @@
             @end
 
             <section class="mt-10" aria-labelledby="alamat-situs">
-                <h2 id="alamat-situs" class="font-display text-xl font-semibold text-ink-950">Alamat {{ entry.name }}</h2>
+                <h2 id="alamat-situs" class="font-display text-xl font-semibold text-ink-950">Link dan alamat {{ entry.name }}</h2>
                 <ul class="mt-4 grid gap-3">
                     @each(link in links)
                         <li class="flex flex-col gap-3 rounded-2xl border border-ink-200/70 bg-surface p-4 shadow-card sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -65,6 +65,20 @@
                                 @if(sitePage.description)
                                     <p class="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-600">{{ sitePage.description }}</p>
                                 @end
+                            </li>
+                        @end
+                    </ul>
+                </section>
+            @end
+
+            @if(popularSearches.length)
+                {{-- Kata kunci yang benar-benar diketik pengunjung carikan.id untuk merek ini. --}}
+                <section class="mt-12" aria-labelledby="pencarian-populer">
+                    <h2 id="pencarian-populer" class="font-display text-xl font-semibold text-ink-950">Pencarian populer tentang {{ entry.name }}</h2>
+                    <ul class="mt-4 flex flex-wrap gap-2">
+                        @each(search in popularSearches)
+                            <li>
+                                <a href="{{ search.path }}" rel="nofollow" class="inline-flex min-h-9 items-center rounded-full border border-ink-200 bg-surface px-3.5 text-sm text-ink-700 hover:border-brand-300 hover:text-brand-700">{{ search.keyword }}</a>
                             </li>
                         @end
                     </ul>

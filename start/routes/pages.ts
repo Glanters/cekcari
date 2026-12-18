@@ -31,6 +31,7 @@ for (const host of domains.allSearch) {
             // Isi database yang dibuka untuk mesin pencari, dirender lengkap di server.
             router.get('/situs', [DirectoryPagesController, 'index'])
             router.get('/situs/*', [DirectoryPagesController, 'show'])
+            router.get('/topik', [DirectoryPagesController, 'topics'])
             router.get('/topik/:slug', [DirectoryPagesController, 'topic'])
             router.get('/unduh', [AndroidAppsController, 'download'])
             router.get('/.well-known/assetlinks.json', [AndroidAppsController, 'assetLinks'])

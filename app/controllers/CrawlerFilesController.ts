@@ -108,6 +108,7 @@ export default class CrawlerFilesController {
             return [
                 { loc: `${base}/`, lastmod: null },
                 { loc: `${base}/pasang-aplikasi`, lastmod: null },
+                { loc: `${base}/topik`, lastmod: null },
                 ...Array.from({ length: directoryPages }, (_, index) => ({
                     loc: index === 0 ? `${base}/situs` : `${base}/situs?halaman=${index + 1}`,
                     lastmod: null,

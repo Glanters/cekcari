@@ -3,6 +3,7 @@ import type { ApiClient } from '@japa/api-client'
 import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
 import { seo } from '#config/cekcari'
 import type Domain from '#models/domain'
 import Site from '#models/Site'
@@ -59,7 +60,7 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         const html = response.text()
         assert.include(
             html,
-            '<title>Toko Bunga Mawar: alamat situs dan halamannya — carikan.id</title>'
+            '<title>Toko Bunga Mawar: link, alamat, dan halaman situs — carikan.id</title>'
         )
         assert.include(html, '<meta name="robots" content="index, follow">')
         assert.include(
@@ -68,7 +69,7 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         )
         assert.include(
             html,
-            '<meta name="description" content="Karangan bunga segar dikirim hari yang sama.">'
+            '<meta name="description" content="Karangan bunga segar dikirim hari yang sama. Topik: bunga.">'
         )
         assert.match(html, /<h1[^>]*>Toko Bunga Mawar<\/h1>/)
         assert.include(html, 'href="https://mawar.test"')
@@ -127,7 +128,7 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         assert.match(dana.text(), /<h1[^>]*>DANATOTO<\/h1>/)
         assert.include(
             dana.text(),
-            '<title>DANATOTO: alamat situs dan halamannya — carikan.id</title>'
+            '<title>DANATOTO: link, alamat, dan halaman situs — carikan.id</title>'
         )
         assert.include(
             dana.text(),
@@ -170,6 +171,74 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         const moved = await search(client).get('/situs/linklist.bio/hokijitu').redirects(0)
         moved.assertStatus(301)
         moved.assertHeader('location', '/situs/hokijitu')
+    })
+
+    test('kata kunci pencarian yang memuat nama merek tampil sebagai pencarian populer', async ({
+        client,
+        assert,
+    }) => {
+        const site = await Site.create({ name: 'DINGDONGTOGEL' })
+        const domain = await createDomain({
+            host: 'dingdong88.test',
+            url: 'https://dingdong88.test',
+        })
+        await joinSite(site, [domain])
+        await attachTag(domain, 'togel online')
+
+        const today = DateTime.now().setZone('Asia/Jakarta')
+        const recordSearch = (keyword: string, searches: number, daysAgo = 0) =>
+            db.table('search_keyword_stats').insert({
+                keyword,
+                searched_on: today.minus({ days: daysAgo }).toISODate(),
+                searches,
+                unmatched_searches: 0,
+                created_at: today.toSQL(),
+                updated_at: today.toSQL(),
+            })
+
+        await recordSearch('dingdongtogel login', 7)
+        await recordSearch('link ding dong togel', 3)
+        await recordSearch('dingdong88 alternatif', 2)
+        // Hanya sekali dicari, terlalu lama, atau tidak memuat nama merek: tidak ditampilkan.
+        await recordSearch('dingdongtogel rahasia', 1)
+        await recordSearch('dingdongtogel lama', 9, 120)
+        await recordSearch('resep rendang', 50)
+
+        const html = await textOf(client, '/situs/dingdongtogel')
+
+        assert.include(html, 'Pencarian populer tentang DINGDONGTOGEL')
+        assert.include(html, 'href="/cari?q=dingdongtogel%20login"')
+        assert.include(html, '>link ding dong togel</a>')
+        assert.include(html, '>dingdong88 alternatif</a>')
+        assert.isBelow(html.indexOf('dingdongtogel login'), html.indexOf('link ding dong togel'))
+        assert.notInclude(html, 'dingdongtogel rahasia')
+        assert.notInclude(html, 'dingdongtogel lama')
+        assert.notInclude(html, 'resep rendang')
+        assert.include(html, '"keywords":"togel online, dingdongtogel login, link ding dong togel')
+    })
+
+    test('halaman topik menautkan semua topik dan topik terkaitnya', async ({ client, assert }) => {
+        const first = await createDomain({ host: 'teh-a.test', url: 'https://teh-a.test' })
+        const second = await createDomain({ host: 'teh-b.test', url: 'https://teh-b.test' })
+        const teh = await attachTag(first, 'teh')
+        await second.related('tags').attach([teh.id])
+        await attachTag(first, 'minuman')
+
+        const topics = await search(client).get('/topik')
+        topics.assertStatus(200)
+        assert.include(topics.text(), '<link rel="canonical" href="https://cekcari.com/topik">')
+        assert.include(topics.text(), 'href="/topik/teh"')
+        assert.include(topics.text(), 'href="/topik/minuman"')
+
+        const topic = await textOf(client, '/topik/teh')
+        assert.include(topic, 'Topik terkait')
+        assert.include(topic, 'href="/topik/minuman"')
+        assert.include(topic, '"item":"https://cekcari.com/topik"')
+
+        assert.include(
+            await textOf(client, '/sitemaps/halaman.xml'),
+            '<loc>https://cekcari.com/topik</loc>'
+        )
     })
 
     test('link yang dihapus atau diblokir Nawala tidak punya halaman dan tidak masuk sitemap', async ({

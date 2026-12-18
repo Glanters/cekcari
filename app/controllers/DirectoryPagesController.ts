@@ -7,6 +7,7 @@ import DirectoryService, {
     type DirectoryEntry,
     type DirectoryLink,
     type DirectoryPage,
+    type DirectoryTag,
     MIN_INDEXED_TOPIC_ENTRIES,
     type Paginated,
 } from '#services/DirectoryService'
@@ -100,7 +101,7 @@ export default class DirectoryPagesController {
         const base = canonicalUrlOf(ctx.request.hostname() ?? '')
         const titleCore =
             entry.kind !== 'host'
-                ? `${entry.name}: alamat situs dan halamannya`
+                ? `${entry.name}: link, alamat, dan halaman situs`
                 : `${entry.name}: ${entry.links[0].title}`
         const breadcrumbs: Crumb[] = [
             { name: 'Beranda', url: '/' },
@@ -112,10 +113,13 @@ export default class DirectoryPagesController {
             ...this.layoutData(ctx),
             page: withIndexingPolicy(ctx, {
                 title: `${limitText(titleCore, MAX_TITLE_CORE)} — ${seo.siteName}`,
-                description: metaDescriptionOf(entry, detail.pages.length),
+                description: metaDescriptionOf(entry, detail.pages.length, detail.tags),
                 canonical: `${base}${entry.path}`,
                 robots: 'index, follow',
-                structuredData: entryData(base, entry, breadcrumbs),
+                structuredData: entryData(base, entry, breadcrumbs, [
+                    ...detail.tags.map((tag) => tag.name),
+                    ...detail.popularSearches.map((search) => search.keyword),
+                ]),
             }),
             breadcrumbs,
             entry: presentEntry(entry),
@@ -123,6 +127,43 @@ export default class DirectoryPagesController {
             pages: detail.pages.map(presentPage),
             tags: detail.tags.map((tag) => ({ name: tag.name, path: topicPathOf(tag.slug) })),
             related: detail.related.map(presentEntry),
+            popularSearches: detail.popularSearches.map((search) => ({
+                keyword: search.keyword,
+                path: `/cari?q=${encodeURIComponent(search.keyword)}`,
+            })),
+        })
+    }
+
+    // Daftar semua topik: pintu masuk perayap ke setiap halaman topik.
+    async topics(ctx: HttpContext) {
+        const topics = await this.directory.allTopics()
+        const base = canonicalUrlOf(ctx.request.hostname() ?? '')
+        const breadcrumbs: Crumb[] = [
+            { name: 'Beranda', url: '/' },
+            { name: 'Topik', url: null },
+        ]
+
+        return ctx.view.render('directory/topics', {
+            ...this.layoutData(ctx),
+            page: withIndexingPolicy(ctx, {
+                title: `Topik situs — ${seo.siteName}`,
+                description: limitText(
+                    `Jelajahi ${topics.length.toLocaleString('id-ID')} topik situs di ${seo.siteName}: ${topics
+                        .slice(0, 12)
+                        .map((topic) => topic.name)
+                        .join(', ')}.`,
+                    MAX_META_DESCRIPTION
+                ),
+                canonical: `${base}/topik`,
+                robots: 'index, follow',
+                structuredData: collectionData(base, '/topik', 'Topik situs', breadcrumbs),
+            }),
+            breadcrumbs,
+            topics: topics.map((topic) => ({
+                name: topic.name,
+                path: topicPathOf(topic.slug),
+                entryCount: topic.entryCount,
+            })),
         })
     }
 
@@ -138,7 +179,10 @@ export default class DirectoryPagesController {
             return ctx.response.redirect().status(301).toPath(topicPathOf(tag.slug))
         }
 
-        const result = await this.directory.topicPage(tag, page)
+        const [result, relatedTopics] = await Promise.all([
+            this.directory.topicPage(tag, page),
+            this.directory.relatedTopicsOf(tag),
+        ])
 
         if (result.total === 0 || page > result.lastPage) {
             return this.notFound(ctx)
@@ -160,7 +204,7 @@ export default class DirectoryPagesController {
                     result.total >= MIN_INDEXED_TOPIC_ENTRIES ? 'index, follow' : 'noindex, follow',
                 structuredData: collectionData(base, path, heading, [
                     { name: 'Beranda', url: '/' },
-                    { name: 'Direktori situs', url: '/situs' },
+                    { name: 'Topik', url: '/topik' },
                     { name: tag.name, url: null },
                 ]),
             },
@@ -169,11 +213,15 @@ export default class DirectoryPagesController {
             emptyMessage: '',
             breadcrumbs: [
                 { name: 'Beranda', url: '/' },
-                { name: 'Direktori situs', url: '/situs' },
+                { name: 'Topik', url: '/topik' },
                 { name: tag.name, url: null },
             ],
             result,
             basePath,
+            relatedTopics: relatedTopics.map((related) => ({
+                name: related.name,
+                path: topicPathOf(related.slug),
+            })),
         })
     }
 
@@ -187,6 +235,7 @@ export default class DirectoryPagesController {
             breadcrumbs: Crumb[]
             result: Paginated<DirectoryEntry>
             basePath: string
+            relatedTopics?: { name: string; path: string }[]
         }
     ) {
         return ctx.view.render('directory/index', {
@@ -198,6 +247,7 @@ export default class DirectoryPagesController {
             breadcrumbs: options.breadcrumbs,
             entries: options.result.items.map(presentEntry),
             pagination: paginationOf(options.result, options.basePath),
+            relatedTopics: options.relatedTopics ?? [],
         })
     }
 
@@ -294,15 +344,31 @@ function displayUrlOf(url: string): string {
     return url.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
 }
 
-function metaDescriptionOf(entry: DirectoryEntry, pageCount: number): string {
+/**
+ * Deskripsi situs dari pemiliknya, ditambah topiknya bila masih ada ruang, supaya kata kunci topik
+ * ikut tampil di cuplikan Google. Situs tanpa deskripsi mendapat kalimat dari data yang ada.
+ */
+function metaDescriptionOf(entry: DirectoryEntry, pageCount: number, tags: DirectoryTag[]): string {
+    const topics = tags.slice(0, 4).map((tag) => tag.name)
+    const topicText = topics.length > 0 ? ` Topik: ${topics.join(', ')}.` : ''
+
     if (entry.description !== '') {
-        return limitText(entry.description, MAX_META_DESCRIPTION)
+        const sentence = /[.!?…]$/.test(entry.description)
+            ? entry.description
+            : `${entry.description}.`
+
+        return limitText(
+            sentence.length + topicText.length <= MAX_META_DESCRIPTION
+                ? `${sentence}${topicText}`
+                : entry.description,
+            MAX_META_DESCRIPTION
+        )
     }
 
     const pagesText = pageCount > 0 ? ` dan ${pageCount} halamannya` : ''
 
     return limitText(
-        `Alamat ${entry.name}${pagesText} yang terdaftar di ${seo.siteName}.`,
+        `Link dan alamat ${entry.name}${pagesText} yang terdaftar di ${seo.siteName}.${topicText}`,
         MAX_META_DESCRIPTION
     )
 }
@@ -340,7 +406,12 @@ function collectionData(base: string, path: string, name: string, crumbs: Crumb[
     })
 }
 
-function entryData(base: string, entry: DirectoryEntry, crumbs: Crumb[]): string {
+function entryData(
+    base: string,
+    entry: DirectoryEntry,
+    crumbs: Crumb[],
+    keywords: string[]
+): string {
     const pageUrl = `${base}${entry.path}`
 
     return structuredDataJson({
@@ -354,12 +425,17 @@ function entryData(base: string, entry: DirectoryEntry, crumbs: Crumb[]): string
                 'description': entry.description || undefined,
                 'inLanguage': 'id-ID',
                 'dateModified': entry.lastModified.toISO(),
+                'keywords': keywords.length > 0 ? [...new Set(keywords)].join(', ') : undefined,
                 'isPartOf': { '@id': `${base}/#website` },
                 'breadcrumb': { '@id': `${pageUrl}#breadcrumb` },
                 'about': {
                     '@type': 'WebSite',
                     'name': entry.name,
                     'url': entry.links[0].url,
+                    'alternateName':
+                        entry.links.length > 1
+                            ? [...new Set(entry.links.map((link) => link.host))]
+                            : undefined,
                 },
             },
             breadcrumbData(base, pageUrl, crumbs),

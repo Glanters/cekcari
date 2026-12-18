@@ -19,6 +19,19 @@
             @else
                 <p class="mt-8 rounded-2xl border border-dashed border-ink-300 bg-surface p-6 text-ink-600">{{ emptyMessage }}</p>
             @end
+
+            @if(relatedTopics.length)
+                <section class="mt-12" aria-labelledby="topik-terkait">
+                    <h2 id="topik-terkait" class="font-display text-xl font-semibold text-ink-950">Topik terkait</h2>
+                    <ul class="mt-4 flex flex-wrap gap-2">
+                        @each(topic in relatedTopics)
+                            <li>
+                                <a href="{{ topic.path }}" class="inline-flex h-8 items-center rounded-full border border-brand-200 bg-brand-50 px-3 text-sm text-brand-800 hover:border-brand-400">{{ topic.name }}</a>
+                            </li>
+                        @end
+                    </ul>
+                </section>
+            @end
         </main>
         @include('partials/public-footer')
     </body>

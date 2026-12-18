@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
+import { compactText } from '#support/compactText'
 import { NAMED_SITE_LATERAL_SQL } from '#support/namedSite'
 import { slugOf } from '#support/slug'
 
@@ -15,6 +16,14 @@ const RELATED_CANDIDATES = 200
 const MAX_DESCRIPTION_LENGTH = 220
 // Nama merek dari judul link dipotong agar tetap ringkas sebagai judul halaman.
 const MAX_BRAND_NAME_LENGTH = 60
+// Kata kunci pencarian carikan.id yang memuat nama merek: kata yang benar-benar diketik orang,
+// jadi juga kata yang mereka ketik di Google. Hanya yang dicari minimal dua kali dalam 90 hari.
+const POPULAR_SEARCH_DAYS = 90
+const MIN_POPULAR_SEARCHES = 2
+const MAX_POPULAR_SEARCHES = 10
+// Nama merek yang lebih pendek (mis. "id") akan cocok dengan hampir semua kata kunci.
+const MIN_BRAND_TERM_LENGTH = 4
+const MAX_RELATED_TOPICS = 12
 
 /**
  * Link yang boleh tampil di halaman publik sama dengan yang boleh tampil di pencarian: belum dihapus
@@ -81,10 +90,13 @@ export type DirectoryPage = { url: string; title: string; description: string }
 
 export type DirectoryTag = { name: string; slug: string }
 
+export type PopularSearch = { keyword: string; searches: number }
+
 export type EntryDetail = {
     pages: DirectoryPage[]
     tags: DirectoryTag[]
     related: DirectoryEntry[]
+    popularSearches: PopularSearch[]
 }
 
 export type EntryLookup =
@@ -92,7 +104,12 @@ export type EntryLookup =
 
 export type Paginated<T> = { items: T[]; page: number; lastPage: number; total: number }
 
-export type TopicSummary = { slug: string; entryCount: number; lastModified: DateTime }
+export type TopicSummary = {
+    name: string
+    slug: string
+    entryCount: number
+    lastModified: DateTime
+}
 
 /**
  * Data publik carikan.id yang dibuka untuk mesin pencari: direktori situs, halaman per situs,
@@ -156,12 +173,18 @@ export default class DirectoryService {
 
     async detailOf(entry: DirectoryEntry): Promise<EntryDetail> {
         const domainIds = entry.links.map((link) => link.id)
-        const [pages, tags] = await Promise.all([
+        const [pages, tags, popularSearches] = await Promise.all([
             this.pagesOf(entry, domainIds),
             this.tagsOf(domainIds),
+            this.popularSearchesOf(entry),
         ])
 
-        return { pages, tags, related: await this.relatedTo(entry, domainIds) }
+        return {
+            pages,
+            tags,
+            popularSearches,
+            related: await this.relatedTo(entry, domainIds),
+        }
     }
 
     async tagBySlug(slug: string): Promise<DirectoryTag | null> {
@@ -188,24 +211,87 @@ export default class DirectoryService {
 
     // Untuk sitemap: hanya topik yang cukup isinya untuk diindeks.
     async indexedTopics(): Promise<TopicSummary[]> {
+        return this.topicSummaries(MIN_INDEXED_TOPIC_ENTRIES)
+    }
+
+    // Untuk halaman /topik: semua topik yang punya situs publik, urut abjad.
+    async allTopics(): Promise<TopicSummary[]> {
+        return this.topicSummaries(1)
+    }
+
+    // Topik lain yang paling sering dipasang bersama topik ini (tautan antarhalaman topik).
+    async relatedTopicsOf(tag: DirectoryTag): Promise<DirectoryTag[]> {
+        const result = await db.rawQuery<{ rows: DirectoryTag[] }>(
+            `SELECT other.name, other.slug
+            ${PUBLIC_DOMAINS_SQL.replace(
+                'FROM domains d',
+                `FROM domains d
+                JOIN domain_tag dt ON dt.domain_id = d.id
+                JOIN tags t ON t.id = dt.tag_id
+                JOIN domain_tag odt ON odt.domain_id = d.id AND odt.tag_id <> dt.tag_id
+                JOIN tags other ON other.id = odt.tag_id`
+            )}
+                AND t.slug = ?
+            GROUP BY other.id, other.name, other.slug
+            ORDER BY COUNT(DISTINCT d.id) DESC, other.name ASC
+            LIMIT ?`,
+            [tag.slug, MAX_RELATED_TOPICS]
+        )
+
+        return result.rows
+    }
+
+    private async topicSummaries(minEntries: number): Promise<TopicSummary[]> {
+        const entryKeySql = `COALESCE('site:' || ${SITE_ID_SQL}, 'link:' || lower(split_part(d.url, '://', 2)))`
         const result = await db.rawQuery<{
-            rows: { slug: string; entry_count: string; modified_at: Date }[]
+            rows: { name: string; slug: string; entry_count: string; modified_at: Date }[]
         }>(
-            `SELECT t.slug,
-                COUNT(DISTINCT COALESCE('site:' || ${SITE_ID_SQL}, 'link:' || lower(split_part(d.url, '://', 2)))) AS entry_count,
+            `SELECT t.name, t.slug,
+                COUNT(DISTINCT ${entryKeySql}) AS entry_count,
                 MAX(GREATEST(d.updated_at, COALESCE(d.last_crawled_at, d.updated_at))) AS modified_at
             ${PUBLIC_DOMAINS_SQL.replace('FROM domains d', 'FROM domains d JOIN domain_tag dt ON dt.domain_id = d.id JOIN tags t ON t.id = dt.tag_id')}
-            GROUP BY t.id, t.slug
-            HAVING COUNT(DISTINCT COALESCE('site:' || ${SITE_ID_SQL}, 'link:' || lower(split_part(d.url, '://', 2)))) >= ?
-            ORDER BY t.slug`,
-            [MIN_INDEXED_TOPIC_ENTRIES]
+            GROUP BY t.id, t.name, t.slug
+            HAVING COUNT(DISTINCT ${entryKeySql}) >= ?
+            ORDER BY t.name`,
+            [minEntries]
         )
 
         return result.rows.map((row) => ({
+            name: row.name,
             slug: row.slug,
             entryCount: Number(row.entry_count),
             lastModified: DateTime.fromJSDate(row.modified_at),
         }))
+    }
+
+    /**
+     * Kata kunci pencarian carikan.id yang memuat nama merek situs ini (mis. "dingdongtogel login"),
+     * dibandingkan tanpa spasi dan tanda baca seperti compactText. Datanya jumlah harian tanpa
+     * catatan siapa yang mencari.
+     */
+    private async popularSearchesOf(entry: DirectoryEntry): Promise<PopularSearch[]> {
+        const terms = brandTermsOf(entry)
+
+        if (terms.length === 0) {
+            return []
+        }
+
+        const since = DateTime.now()
+            .setZone('Asia/Jakarta')
+            .minus({ days: POPULAR_SEARCH_DAYS })
+            .toISODate()
+        const result = await db.rawQuery<{ rows: { keyword: string; searches: string }[] }>(
+            `SELECT keyword, SUM(searches) AS searches FROM search_keyword_stats
+            WHERE searched_on >= ?
+                AND regexp_replace(lower(keyword), '[^[:alnum:]]', '', 'g') LIKE ANY(?)
+            GROUP BY keyword
+            HAVING SUM(searches) >= ?
+            ORDER BY SUM(searches) DESC, keyword ASC
+            LIMIT ?`,
+            [since, terms.map((term) => `%${term}%`), MIN_POPULAR_SEARCHES, MAX_POPULAR_SEARCHES]
+        )
+
+        return result.rows.map((row) => ({ keyword: row.keyword, searches: Number(row.searches) }))
     }
 
     private async domainRows(condition: string, bindings: unknown[]): Promise<DomainRow[]> {
@@ -400,6 +486,32 @@ function brandNameOf(title: string, fallback: string): string {
     const name = head.trim().length >= 2 ? head.trim() : title.trim()
 
     return name === '' ? fallback : shorten(name, MAX_BRAND_NAME_LENGTH)
+}
+
+/**
+ * Nama merek sebuah entri dalam bentuk ringkas (huruf kecil tanpa spasi/tanda baca): nama entri,
+ * nama merek dari judul link pertamanya, dan nama host alamat utama tanpa "www." dan akhiran domain.
+ */
+function brandTermsOf(entry: DirectoryEntry): string[] {
+    // Host layanan bersama (mis. linklist.bio) bukan nama merek, jadi hanya host alamat utama yang dipakai.
+    const hostStems = entry.links
+        .filter((link) => !addressKeyOf(link.url, link.host).includes('/'))
+        .map(
+            (link) =>
+                link.host
+                    .toLowerCase()
+                    .replace(/^www\./, '')
+                    .split('.')[0]
+        )
+    const names = [
+        entry.kind === 'host' ? '' : entry.name,
+        brandNameOf(entry.links[0].title, ''),
+        ...hostStems,
+    ]
+
+    return [...new Set(names.map(compactText))].filter(
+        (term) => term.length >= MIN_BRAND_TERM_LENGTH
+    )
 }
 
 function pathOf(key: string): string {

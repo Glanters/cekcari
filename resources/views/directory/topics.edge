@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="id">
+    <head>
+        @include('partials/head')
+        @vite(['resources/css/app.css'])
+    </head>
+    <body class="flex min-h-screen flex-col bg-canvas font-sans text-ink-900 antialiased">
+        @include('partials/public-header')
+        <main class="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-8">
+            @include('partials/breadcrumb')
+            <h1 class="mt-4 font-display text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">Topik situs</h1>
+            <p class="mt-2 max-w-2xl text-ink-600">Semua topik situs di {{ site.name }}, urut abjad. Angka menunjukkan jumlah situsnya.</p>
+
+            @if(topics.length)
+                <ul class="mt-8 flex flex-wrap gap-2">
+                    @each(topic in topics)
+                        <li>
+                            <a href="{{ topic.path }}" class="inline-flex h-9 items-center gap-2 rounded-full border border-ink-200 bg-surface px-3.5 text-sm text-ink-800 hover:border-brand-300 hover:text-brand-700">
+                                {{ topic.name }}
+                                <span class="font-mono text-xs text-ink-500">{{ topic.entryCount }}</span>
+                            </a>
+                        </li>
+                    @end
+                </ul>
+            @else
+                <p class="mt-8 rounded-2xl border border-dashed border-ink-300 bg-surface p-6 text-ink-600">Belum ada topik.</p>
+            @end
+        </main>
+        @include('partials/public-footer')
+    </body>
+</html>
