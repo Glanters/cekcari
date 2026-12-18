@@ -57,7 +57,7 @@ test.group('Domain pencarian tambahan', (group) => {
         const baseUrl = searchUrlOf(domains.extraSearch[0])
 
         const robots = await searchExtra(client).get('/robots.txt')
-        const sitemap = await searchExtra(client).get('/sitemap.xml')
+        const sitemap = await searchExtra(client).get('/sitemaps/halaman.xml')
 
         robots.assertStatus(200)
         assert.include(robots.text(), `Sitemap: ${baseUrl}/sitemap.xml`)

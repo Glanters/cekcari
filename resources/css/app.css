@@ -2,6 +2,7 @@
 
 @source '../../storage/framework/views/*.php';
 @source '../js/**/*.{vue,js}';
+@source '../views/**/*.edge';
 
 /*
  * Huruf variabel (subset latin) dari Google Fonts, disimpan di public/fonts beserta lisensi OFL-nya.

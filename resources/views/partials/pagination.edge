@@ -1,0 +1,18 @@
+{{-- Nomor halaman berupa tautan biasa agar setiap halaman daftar bisa dirayapi. --}}
+@if(pagination.lastPage > 1)
+    <nav class="mt-10 flex flex-wrap items-center justify-center gap-2 text-sm" aria-label="Halaman daftar">
+        @if(pagination.previousUrl)
+            <a href="{{ pagination.previousUrl }}" rel="prev" class="inline-flex h-10 items-center rounded-full border border-ink-200 bg-surface px-4 text-ink-700 hover:border-brand-300 hover:text-brand-700">Sebelumnya</a>
+        @end
+        @each(link in pagination.links)
+            @if(link.isCurrent)
+                <span class="grid size-10 place-items-center rounded-full bg-ink-950 font-mono text-ink-50" aria-current="page">{{ link.number }}</span>
+            @else
+                <a href="{{ link.url }}" class="grid size-10 place-items-center rounded-full border border-ink-200 bg-surface font-mono text-ink-700 hover:border-brand-300 hover:text-brand-700">{{ link.number }}</a>
+            @end
+        @end
+        @if(pagination.nextUrl)
+            <a href="{{ pagination.nextUrl }}" rel="next" class="inline-flex h-10 items-center rounded-full border border-ink-200 bg-surface px-4 text-ink-700 hover:border-brand-300 hover:text-brand-700">Berikutnya</a>
+        @end
+    </nav>
+@end

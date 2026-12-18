@@ -1,0 +1,33 @@
+{{-- Kepala halaman publik yang dirender di server: logo ke beranda dan kolom pencarian biasa (GET /cari),
+     jadi tetap berfungsi tanpa JavaScript. Tampilannya mengikuti kepala halaman hasil pencarian. --}}
+<header class="bg-hero">
+    <div class="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 sm:gap-8 sm:px-6 sm:py-4">
+        <a href="/" class="inline-flex shrink-0 items-center gap-2.5 rounded-xl" aria-label="{{ site.name }} — halaman utama">
+            <img
+                src="/images/brand/cekcari-logo-128.png"
+                srcset="/images/brand/cekcari-logo-128.png 1x, /images/brand/cekcari-logo-256.png 2x"
+                width="128"
+                height="128"
+                alt=""
+                class="size-10 shrink-0 drop-shadow-lg sm:size-11"
+            >
+            <span class="hidden font-display text-2xl leading-none font-semibold tracking-tight text-ink-50 sm:inline" aria-hidden="true">{{ brand.stem }}<span class="text-brand-300">{{ brand.suffix }}</span></span>
+        </a>
+        <form action="/cari" method="get" role="search" class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-white/10 bg-white/5 pr-1 pl-4 shadow-glass transition focus-within:border-brand-400/60 focus-within:bg-white/8 sm:max-w-xl">
+            <svg class="size-4 shrink-0 text-brand-300" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input
+                type="search"
+                name="q"
+                required
+                placeholder="Cari situs atau topik…"
+                aria-label="Kata kunci pencarian"
+                enterkeyhint="search"
+                class="h-full min-w-0 flex-1 bg-transparent text-base text-ink-50 caret-brand-300 outline-none placeholder:text-ink-400 sm:text-sm"
+            >
+            <button type="submit" class="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full bg-brand-300 px-4 font-display text-sm font-semibold text-ink-950 transition hover:bg-brand-200">
+                Cari
+            </button>
+        </form>
+    </div>
+    <div class="h-px bg-linear-to-r from-transparent via-brand-400/60 to-transparent" aria-hidden="true"></div>
+</header>

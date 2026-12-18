@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="id">
+    <head>
+        @include('partials/head')
+        @vite(['resources/css/app.css'])
+    </head>
+    <body class="flex min-h-screen flex-col bg-canvas font-sans text-ink-900 antialiased">
+        @include('partials/public-header')
+        <main class="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-8">
+            @include('partials/breadcrumb')
+            <h1 class="mt-4 font-display text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">{{ heading }}</h1>
+            <p class="mt-2 max-w-2xl text-ink-600">{{ lead }}</p>
+
+            @if(entries.length)
+                <div class="mt-8">
+                    @!component('partials/entry-list', { entries })
+                </div>
+                @include('partials/pagination')
+            @else
+                <p class="mt-8 rounded-2xl border border-dashed border-ink-300 bg-surface p-6 text-ink-600">{{ emptyMessage }}</p>
+            @end
+        </main>
+        @include('partials/public-footer')
+    </body>
+</html>

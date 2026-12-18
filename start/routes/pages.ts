@@ -4,6 +4,7 @@ import { domains } from '#config/cekcari'
 const SpaPagesController = () => import('#controllers/SpaPagesController')
 const CrawlerFilesController = () => import('#controllers/CrawlerFilesController')
 const AndroidAppsController = () => import('#controllers/AndroidAppsController')
+const DirectoryPagesController = () => import('#controllers/DirectoryPagesController')
 
 /**
  * Rute catch-all dibatasi lewat segmen pertamanya, bukan lewat urutan pendaftaran: router mencocokkan
@@ -22,10 +23,15 @@ for (const host of domains.allSearch) {
         .group(() => {
             router.get('/robots.txt', [CrawlerFilesController, 'searchRobots'])
             router.get('/sitemap.xml', [CrawlerFilesController, 'searchSitemap'])
+            router.get('/sitemaps/:name', [CrawlerFilesController, 'searchSitemapPart'])
             router.get('/opensearch.xml', [CrawlerFilesController, 'searchOpenSearch'])
             router.get('/', [SpaPagesController, 'searchHome'])
             router.get('/cari', [SpaPagesController, 'searchResults'])
             router.get('/pasang-aplikasi', [SpaPagesController, 'installGuide'])
+            // Isi database yang dibuka untuk mesin pencari, dirender lengkap di server.
+            router.get('/situs', [DirectoryPagesController, 'index'])
+            router.get('/situs/:key', [DirectoryPagesController, 'show'])
+            router.get('/topik/:slug', [DirectoryPagesController, 'topic'])
             router.get('/unduh', [AndroidAppsController, 'download'])
             router.get('/.well-known/assetlinks.json', [AndroidAppsController, 'assetLinks'])
             router

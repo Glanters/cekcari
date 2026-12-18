@@ -76,19 +76,27 @@ Superadmin mengelompokkan link ke dalam **situs** (mis. "Indrabet") lalu membagi
   - Member: klik ke situs miliknya saja.
 - Pengunjung dikenali dari ID acak di browser; server hanya menyimpan hash-nya, tanpa IP atau data pribadi. Kunjungan dan klik dikirim lewat `sendBeacon` ke `POST /api/v1/visits` dan `POST /api/v1/domain-clicks` (domain pencarian, dibatasi laju per IP). Klik beruntun ke situs yang sama dalam 10 detik dihitung sekali. Bot mesin pencari umumnya tidak menjalankan JavaScript sehingga tidak ikut terhitung.
 
-## SEO (cekcari.com)
+## SEO (carikan.id)
 
 Yang sudah ditangani aplikasi:
 
-- Judul, meta description, canonical, Open Graph, dan data terstruktur `WebSite`/`Organization` dirender di server (`resources/views/app.edge`), jadi terbaca mesin pencari tanpa menjalankan JavaScript. Teks dasarnya di `config/cekcari.ts` (bagian `seo`).
+- Judul, meta description, canonical, Open Graph, dan data terstruktur `WebSite`/`Organization` dirender di server (`resources/views/partials/head.edge`), jadi terbaca mesin pencari tanpa menjalankan JavaScript. Teks dasarnya di `config/cekcari.ts` (bagian `seo`).
+- **Isi database dibuka untuk Google** lewat halaman yang dirender lengkap di server (`DirectoryPagesController`, `DirectoryService`, `resources/views/directory/`), tanpa JavaScript:
+  - `/situs` — direktori semua situs, urut abjad, 100 per halaman (`?halaman=2`). Ditautkan dari beranda dan kaki setiap halaman direktori.
+  - `/situs/{slug-situs}` — satu halaman per situs (grup link): semua alamatnya, deskripsi, topik, sampai 30 halaman hasil crawl, dan situs terkait. Data terstruktur `WebPage` + `BreadcrumbList`.
+  - `/situs/{host}` — link yang belum masuk situs, dikelompokkan per host. Host yang semua link-nya sudah masuk situs dialihkan 301 ke halaman situsnya; huruf besar dialihkan ke alamat baku.
+  - `/topik/{slug-tag}` — situs per topik. Topik dengan kurang dari 2 situs tetap bisa dibuka tetapi `noindex`, agar tidak dianggap halaman tipis.
+  - Yang tampil sama dengan yang tampil di pencarian: link yang dihapus atau diblokir Nawala tidak punya halaman (404) dan tidak masuk sitemap.
+  - Tautan keluar ke situs memakai `rel="nofollow ugc"`, sama seperti kartu hasil pencarian.
 - Beranda diindeks; halaman hasil pencarian (`/cari?q=…`) diberi `noindex, follow` sesuai anjuran Google untuk hasil pencarian internal; alamat yang tidak ada menjawab **404** sungguhan.
-- `robots.txt` dan `sitemap.xml` dibuat per domain. Domain panel seluruhnya `Disallow: /` plus header `X-Robots-Tag: noindex, nofollow`.
+- `sitemap.xml` berupa indeks sitemap: `/sitemaps/halaman.xml` (beranda, panduan, direktori), `/sitemaps/situs-1.xml` dst. (10.000 situs per berkas, dengan `lastmod` dari perubahan/crawl terakhir), dan `/sitemaps/topik.xml`. Domain panel seluruhnya `Disallow: /` plus header `X-Robots-Tag: noindex, nofollow`.
+- **Satu alamat utama:** bila ada lebih dari satu domain pencarian (mis. cekcari.com dan carikan.id), isi `SEO_CANONICAL_URL=https://carikan.id`. Canonical, Open Graph, data terstruktur, sitemap, dan baris `Sitemap:` di `robots.txt` semua domain lalu menunjuk carikan.id, sehingga Google tidak menganggapnya konten ganda. Pengunjung tetap bisa membuka domain lainnya seperti biasa.
 
 Saat go-live di cekcari.com:
 
 1. Isi `.env`: `SEARCH_DOMAIN=cekcari.com`, `SEARCH_URL=https://cekcari.com`, dan domain panel (`PANEL_DOMAIN`).
 2. Pasang HTTPS, lalu arahkan `www.cekcari.com` dan `http://` ke `https://cekcari.com` dengan redirect 301 di web server, supaya Google hanya melihat satu alamat.
-3. Daftarkan `https://cekcari.com` di [Google Search Console](https://search.google.com/search-console), salin kode verifikasi ke `GOOGLE_SITE_VERIFICATION`, lalu kirim `https://cekcari.com/sitemap.xml`. Ulangi di [Bing Webmaster Tools](https://www.bing.com/webmasters) dengan `BING_SITE_VERIFICATION`.
+3. Daftarkan alamat utama (`SEO_CANONICAL_URL`, mis. `https://carikan.id`) di [Google Search Console](https://search.google.com/search-console), salin kode verifikasi ke `GOOGLE_SITE_VERIFICATION`, lalu kirim `https://carikan.id/sitemap.xml`. Ulangi di [Bing Webmaster Tools](https://www.bing.com/webmasters) dengan `BING_SITE_VERIFICATION`.
 4. Jangan daftarkan domain panel di Search Console.
 
 ## Kecepatan dan cache

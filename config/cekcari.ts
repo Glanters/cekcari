@@ -21,6 +21,7 @@ export const domains = {
 export const seo = {
     siteName: 'carikan.id',
     searchUrl: env.get('SEARCH_URL').replace(/\/+$/, ''),
+    canonicalUrl: env.get('SEO_CANONICAL_URL')?.replace(/\/+$/, '') || null,
     defaultTitle: 'carikan.id — Mesin Pencari Situs dan Halaman Web Indonesia',
     defaultDescription:
         'Cari situs dan halaman web Indonesia dengan cepat di carikan.id. Ketik kata kunci, temukan situs yang relevan beserta halaman-halaman di dalamnya.',

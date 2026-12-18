@@ -9,7 +9,9 @@ manual (tidak ada skrip pemasang otomatis) dan tanpa Docker. Hasil web OpenSERP 
 | Domain pencarian tambahan (`SEARCH_EXTRA_DOMAINS`, opsional) | Pencarian yang sama di alamat lain, mis. `carikan.id`. Dipisah koma |
 | Domain panel (`PANEL_DOMAIN`) | Panel pemilik situs (hanya satu) |
 
-Domain pencarian tambahan memakai alamatnya sendiri untuk canonical, sitemap, dan Open Graph. Setelah menambahkannya
+Domain pencarian tambahan memakai alamatnya sendiri untuk canonical, sitemap, dan Open Graph, kecuali
+`SEO_CANONICAL_URL` diisi: semua domain pencarian lalu menunjuk alamat itu di mata Google (production:
+`SEO_CANONICAL_URL=https://carikan.id`). Setelah menambahkannya
 di `.env`: arahkan A record domain itu ke IP server, `pm2 restart ecosystem.config.cjs --update-env`, lalu jalankan
 ulang `sudo bash deploy/setup-domain.sh` agar Nginx dan sertifikat ikut memuatnya.
 

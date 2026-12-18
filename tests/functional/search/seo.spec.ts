@@ -171,9 +171,15 @@ test.group('SEO dan kerangka halaman', (group) => {
         const sitemap = await search(client).get('/sitemap.xml')
         sitemap.assertStatus(200)
         assert.equal(sitemap.header('content-type'), 'application/xml; charset=UTF-8')
-        assert.include(sitemap.text(), '<loc>https://cekcari.com/</loc>')
-        assert.include(sitemap.text(), '<loc>https://cekcari.com/pasang-aplikasi</loc>')
-        assert.notInclude(sitemap.text(), '/cari')
+        assert.include(sitemap.text(), '<sitemapindex')
+        assert.include(sitemap.text(), '<loc>https://cekcari.com/sitemaps/halaman.xml</loc>')
+
+        const pages = await search(client).get('/sitemaps/halaman.xml')
+        pages.assertStatus(200)
+        assert.include(pages.text(), '<loc>https://cekcari.com/</loc>')
+        assert.include(pages.text(), '<loc>https://cekcari.com/pasang-aplikasi</loc>')
+        assert.include(pages.text(), '<loc>https://cekcari.com/situs</loc>')
+        assert.notInclude(pages.text(), '/cari')
     })
 
     test('panduan pasang aplikasi bisa dibuka dan diindeks', async ({ client, assert }) => {

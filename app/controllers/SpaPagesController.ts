@@ -1,18 +1,17 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { seo } from '#config/cekcari'
-import { searchUrlOf } from '#support/searchDomains'
+import {
+    type PageSeo,
+    limitText,
+    siteMetaOf,
+    structuredDataJson,
+    withIndexingPolicy,
+} from '#support/pageMeta'
+import { canonicalUrlOf } from '#support/searchDomains'
 
 const SEARCH_ENTRY = 'resources/js/search.js'
 const PANEL_ENTRY = 'resources/js/panel.js'
 const MAX_KEYWORD_IN_TITLE = 60
-
-type PageSeo = {
-    title: string
-    description: string
-    canonical: string | null
-    robots: string
-    structuredData: string | null
-}
 
 /**
  * Mengirim kerangka SPA beserta tag SEO yang dirender di server, sehingga mesin pencari
@@ -23,9 +22,9 @@ export default class SpaPagesController {
         return this.render(ctx, SEARCH_ENTRY, {
             title: seo.defaultTitle,
             description: seo.defaultDescription,
-            canonical: `${searchUrlOf(ctx.request.hostname() ?? '')}/`,
+            canonical: `${canonicalUrlOf(ctx.request.hostname() ?? '')}/`,
             robots: 'index, follow',
-            structuredData: siteStructuredData(searchUrlOf(ctx.request.hostname() ?? '')),
+            structuredData: siteStructuredData(canonicalUrlOf(ctx.request.hostname() ?? '')),
         })
     }
 
@@ -51,7 +50,7 @@ export default class SpaPagesController {
         return this.render(ctx, SEARCH_ENTRY, {
             title: `Cara pasang aplikasi ${seo.siteName} di Android dan iPhone`,
             description: `Pasang ${seo.siteName} di layar utama ponsel Android atau iPhone dalam beberapa ketukan, tanpa Play Store atau App Store.`,
-            canonical: `${searchUrlOf(ctx.request.hostname() ?? '')}/pasang-aplikasi`,
+            canonical: `${canonicalUrlOf(ctx.request.hostname() ?? '')}/pasang-aplikasi`,
             robots: 'index, follow',
             structuredData: null,
         })
@@ -85,23 +84,11 @@ export default class SpaPagesController {
 
     // Hanya domain pencarian yang bisa dipasang sebagai aplikasi (PWA); panel pemilik tetap situs biasa.
     private render(ctx: HttpContext, entry: string, page: PageSeo) {
-        // Server uji: tidak ada satu halaman pun yang boleh masuk indeks mesin pencari.
-        if (!seo.isIndexingAllowed) {
-            ctx.response.header('X-Robots-Tag', 'noindex, nofollow')
-            page = { ...page, robots: 'noindex, nofollow', canonical: null }
-        }
-
         return ctx.view.render('app', {
             entry,
-            page,
+            page: withIndexingPolicy(ctx, page),
             isInstallable: entry === SEARCH_ENTRY,
-            site: {
-                name: seo.siteName,
-                imageUrl: `${searchUrlOf(ctx.request.hostname() ?? '')}${seo.imagePath}`,
-                imageSize: seo.imageSize,
-                googleSiteVerification: seo.googleSiteVerification,
-                bingSiteVerification: seo.bingSiteVerification,
-            },
+            site: siteMetaOf(ctx),
         })
     }
 }
@@ -110,7 +97,7 @@ export default class SpaPagesController {
 function siteStructuredData(baseUrl: string): string {
     const homeUrl = `${baseUrl}/`
 
-    const json = JSON.stringify({
+    return structuredDataJson({
         '@context': 'https://schema.org',
         '@graph': [
             {
@@ -138,16 +125,4 @@ function siteStructuredData(baseUrl: string): string {
             },
         ],
     })
-
-    // Setara JSON_HEX_TAG | JSON_HEX_AMP: teks JSON tidak bisa menutup tag <script> lebih awal.
-    return json.replace(/</g, '\\u003C').replace(/>/g, '\\u003E').replace(/&/g, '\\u0026')
-}
-
-// Sama seperti Str::limit di Laravel: dipotong per karakter (bukan per byte) lalu diberi "...".
-function limitText(value: string, limit: number): string {
-    const characters = [...value]
-
-    return characters.length <= limit
-        ? value
-        : `${characters.slice(0, limit).join('').trimEnd()}...`
 }

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+    <head>
+        @include('partials/head')
+        @vite(['resources/css/app.css'])
+    </head>
+    <body class="flex min-h-screen flex-col bg-canvas font-sans text-ink-900 antialiased">
+        @include('partials/public-header')
+        <main class="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-8">
+            @include('partials/breadcrumb')
+
+            <div class="mt-5 flex items-start gap-4 sm:gap-5">
+                <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-ink-950 font-display text-2xl font-semibold text-brand-300 sm:size-16" aria-hidden="true">{{ entry.initial }}</span>
+                <div class="min-w-0">
+                    <h1 class="font-display text-3xl font-semibold tracking-tight break-words text-ink-950 sm:text-4xl">{{ entry.name }}</h1>
+                    <p class="mt-1.5 font-mono text-xs text-ink-500">
+                        {{ entry.summary }} · Diperbarui <time datetime="{{ entry.modifiedIso }}">{{ entry.modifiedLabel }}</time>
+                    </p>
+                </div>
+            </div>
+
+            @if(entry.description)
+                <p class="mt-5 max-w-3xl text-lg leading-relaxed text-ink-700">{{ entry.description }}</p>
+            @end
+
+            @if(tags.length)
+                <ul class="mt-5 flex flex-wrap gap-2" aria-label="Topik">
+                    @each(tag in tags)
+                        <li>
+                            <a href="{{ tag.path }}" class="inline-flex h-8 items-center rounded-full border border-brand-200 bg-brand-50 px-3 text-sm text-brand-800 hover:border-brand-400">{{ tag.name }}</a>
+                        </li>
+                    @end
+                </ul>
+            @end
+
+            <section class="mt-10" aria-labelledby="alamat-situs">
+                <h2 id="alamat-situs" class="font-display text-xl font-semibold text-ink-950">Alamat {{ entry.name }}</h2>
+                <ul class="mt-4 grid gap-3">
+                    @each(link in links)
+                        <li class="flex flex-col gap-3 rounded-2xl border border-ink-200/70 bg-surface p-4 shadow-card sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                            <div class="min-w-0">
+                                <h3 class="font-display text-lg leading-snug font-medium break-words text-ink-950">{{ link.title }}</h3>
+                                <p class="mt-0.5 font-mono text-xs break-all text-ink-500">{{ link.displayUrl }}</p>
+                                @if(link.description)
+                                    <p class="mt-2 text-sm leading-relaxed text-ink-600">{{ link.description }}</p>
+                                @end
+                            </div>
+                            <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-start rounded-full bg-brand-300 px-5 font-display text-sm font-semibold text-ink-950 transition hover:bg-brand-200 sm:self-center">
+                                Kunjungi
+                                <span class="sr-only">{{ link.host }}</span>
+                            </a>
+                        </li>
+                    @end
+                </ul>
+            </section>
+
+            @if(pages.length)
+                <section class="mt-10" aria-labelledby="halaman-situs">
+                    <h2 id="halaman-situs" class="font-display text-xl font-semibold text-ink-950">Halaman di {{ entry.name }}</h2>
+                    <ul class="mt-4 grid gap-x-8 gap-y-5 border-l-2 border-brand-200 pl-5 sm:grid-cols-2">
+                        @each(sitePage in pages)
+                            <li class="min-w-0">
+                                <a href="{{ sitePage.url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="font-medium break-words text-ink-900 decoration-brand-300 underline-offset-4 hover:text-brand-700 hover:underline">{{ sitePage.title }}</a>
+                                <p class="mt-0.5 truncate font-mono text-xs text-ink-500">{{ sitePage.displayUrl }}</p>
+                                @if(sitePage.description)
+                                    <p class="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-600">{{ sitePage.description }}</p>
+                                @end
+                            </li>
+                        @end
+                    </ul>
+                </section>
+            @end
+
+            @if(related.length)
+                <section class="mt-12" aria-labelledby="situs-terkait">
+                    <h2 id="situs-terkait" class="font-display text-xl font-semibold text-ink-950">Situs terkait</h2>
+                    <div class="mt-4">
+                        @!component('partials/entry-list', { entries: related })
+                    </div>
+                </section>
+            @end
+        </main>
+        @include('partials/public-footer')
+    </body>
+</html>

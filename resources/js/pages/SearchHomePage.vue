@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Smartphone } from 'lucide-vue-next';
+import { LayoutList, Smartphone } from 'lucide-vue-next';
 import AppLogo from '@/components/AppLogo.vue';
 import InstallAppPrompt from '@/components/InstallAppPrompt.vue';
 import SearchBox from '@/components/SearchBox.vue';
@@ -45,13 +45,23 @@ function search(keyword) {
             </div>
         </div>
 
-        <RouterLink
-            :to="{ name: 'install-guide' }"
-            class="absolute bottom-6 inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-ink-400 transition-colors hover:text-brand-300"
-        >
-            <Smartphone class="size-4" aria-hidden="true" />
-            Pasang carikan.id di ponsel
-        </RouterLink>
+        <nav class="absolute bottom-6 flex flex-wrap items-center justify-center gap-x-2" aria-label="Tautan situs">
+            <!-- Direktori dirender di server (bukan rute Vue), jadi memakai tautan biasa. -->
+            <a
+                href="/situs"
+                class="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-ink-400 transition-colors hover:text-brand-300"
+            >
+                <LayoutList class="size-4" aria-hidden="true" />
+                Direktori situs
+            </a>
+            <RouterLink
+                :to="{ name: 'install-guide' }"
+                class="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-ink-400 transition-colors hover:text-brand-300"
+            >
+                <Smartphone class="size-4" aria-hidden="true" />
+                Pasang carikan.id di ponsel
+            </RouterLink>
+        </nav>
         <InstallAppPrompt />
     </main>
 </template>

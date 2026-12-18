@@ -1,0 +1,17 @@
+{{-- Daftar situs direktori (dipakai halaman direktori dan halaman topik). --}}
+<ul class="grid gap-3 sm:grid-cols-2">
+    @each(entry in entries)
+        <li>
+            <a href="{{ entry.path }}" class="group flex h-full gap-4 rounded-2xl border border-ink-200/70 bg-surface p-4 shadow-card transition hover:border-brand-300 hover:shadow-card-hover sm:p-5">
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-ink-950 font-display text-lg font-semibold text-brand-300" aria-hidden="true">{{ entry.initial }}</span>
+                <span class="min-w-0">
+                    <span class="block truncate font-display text-lg leading-snug font-medium text-ink-950 group-hover:text-brand-700">{{ entry.name }}</span>
+                    <span class="mt-0.5 block font-mono text-xs text-ink-500">{{ entry.summary }}</span>
+                    @if(entry.description)
+                        <span class="mt-2 line-clamp-2 block text-sm leading-relaxed text-ink-600">{{ entry.description }}</span>
+                    @end
+                </span>
+            </a>
+        </li>
+    @end
+</ul>

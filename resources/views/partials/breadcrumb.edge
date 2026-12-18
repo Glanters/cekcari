@@ -1,0 +1,17 @@
+{{-- Jejak halaman; sama persis dengan BreadcrumbList di data terstruktur halaman ini. --}}
+<nav aria-label="Jejak halaman" class="text-sm text-ink-500">
+    <ol class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        @each((crumb, index) in breadcrumbs)
+            <li class="flex min-w-0 items-center gap-2">
+                @if(index > 0)
+                    <span class="text-ink-300" aria-hidden="true">/</span>
+                @end
+                @if(crumb.url)
+                    <a href="{{ crumb.url }}" class="hover:text-brand-700">{{ crumb.name }}</a>
+                @else
+                    <span class="truncate text-ink-700" aria-current="page">{{ crumb.name }}</span>
+                @end
+            </li>
+        @end
+    </ol>
+</nav>

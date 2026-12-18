@@ -15,6 +15,7 @@ import type User from '#models/user'
 import SiteIconFinder from '#services/SiteIconFinder'
 import SiteMetadataFetcher, { type SiteMetadata } from '#services/SiteMetadataFetcher'
 import { addressOf, entryUrlOf, hostOf } from '#support/siteAddress'
+import { slugOf } from '#support/slug'
 
 const RECRAWL_AFTER_DAYS = 7
 const RECRAWL_BATCH_SIZE = 100
@@ -23,16 +24,6 @@ const UNIQUE_VIOLATION = '23505'
 type ReachableSite = { siteUrl: string; metadata: SiteMetadata }
 
 export type DomainDetails = { title: string; description: string; tags: string[] }
-
-// Setara Str::slug untuk nama tag: huruf beraksen menjadi huruf dasar, selain huruf/angka menjadi "-".
-function slugOf(name: string): string {
-    return name
-        .normalize('NFKD')
-        .replace(/[̀-ͯ]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-}
 
 // Pembanding daftar tag: huruf kecil, tanpa duplikat, urutan dipertahankan (sama seperti syncTags).
 function normalizedTagList(names: string[]): string[] {

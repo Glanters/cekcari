@@ -1,0 +1,275 @@
+import { test } from '@japa/runner'
+import type { ApiClient } from '@japa/api-client'
+import testUtils from '@adonisjs/core/services/test_utils'
+import limiter from '@adonisjs/limiter/services/main'
+import { DateTime } from 'luxon'
+import { seo } from '#config/cekcari'
+import type Domain from '#models/domain'
+import Site from '#models/Site'
+import { search } from '#tests/helpers'
+import { attachTag, createDomain, createPage, softDelete } from '#tests/functional/search/fixtures'
+
+async function statusOf(client: ApiClient, path: string): Promise<number> {
+    const response = await search(client).get(path).redirects(0)
+
+    return response.status()
+}
+
+async function textOf(client: ApiClient, path: string): Promise<string> {
+    const response = await search(client).get(path)
+
+    return response.text()
+}
+
+async function joinSite(site: Site, domains: Domain[]) {
+    for (const domain of domains) {
+        domain.siteId = site.id
+        await domain.save()
+    }
+}
+
+test.group('Direktori situs untuk mesin pencari', (group) => {
+    group.each.setup(() => testUtils.db().withGlobalTransaction())
+    group.each.setup(() => limiter.clear(['memory']))
+
+    test('halaman situs memuat semua alamat, halaman hasil crawl, topik, dan data terstruktur', async ({
+        client,
+        assert,
+    }) => {
+        const site = await Site.create({ name: 'Toko Bunga Mawar' })
+        const main = await createDomain({
+            host: 'mawar.test',
+            url: 'https://mawar.test',
+            title: 'Toko Bunga Mawar Jakarta',
+            description: 'Karangan bunga segar dikirim hari yang sama.',
+        })
+        const mirror = await createDomain({ host: 'mawar2.test', url: 'https://mawar2.test' })
+        await joinSite(site, [main, mirror])
+        await createPage(main, { url: 'https://mawar.test/', title: 'Beranda Mawar', content: '' })
+        await createPage(main, {
+            url: 'https://mawar.test/papan-bunga',
+            title: 'Papan Bunga Ucapan Selamat',
+            content: '',
+        })
+        await attachTag(main, 'bunga')
+
+        const response = await search(client).get('/situs/toko-bunga-mawar')
+
+        response.assertStatus(200)
+        const html = response.text()
+        assert.include(
+            html,
+            '<title>Toko Bunga Mawar: alamat situs dan halamannya — carikan.id</title>'
+        )
+        assert.include(html, '<meta name="robots" content="index, follow">')
+        assert.include(
+            html,
+            '<link rel="canonical" href="https://cekcari.com/situs/toko-bunga-mawar">'
+        )
+        assert.include(
+            html,
+            '<meta name="description" content="Karangan bunga segar dikirim hari yang sama.">'
+        )
+        assert.match(html, /<h1[^>]*>Toko Bunga Mawar<\/h1>/)
+        assert.include(html, 'href="https://mawar.test"')
+        assert.include(html, 'href="https://mawar2.test"')
+        assert.include(html, 'Papan Bunga Ucapan Selamat')
+        // Beranda link sudah tampil sebagai alamat, jadi tidak diulang di daftar halaman.
+        assert.notInclude(html, 'Beranda Mawar')
+        assert.include(html, 'href="/topik/bunga"')
+        assert.include(html, '"@type":"BreadcrumbList"')
+        assert.include(html, '"item":"https://cekcari.com/situs"')
+    })
+
+    test('link tanpa situs punya halaman per host, dan alamat lain dialihkan ke alamat bakunya', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({
+            host: 'resep.test',
+            url: 'https://resep.test',
+            title: 'Resep Nusantara',
+        })
+        const grouped = await createDomain({ host: 'merek.test', url: 'https://merek.test' })
+        await joinSite(await Site.create({ name: 'Merek Kita' }), [grouped])
+
+        const hostPage = await search(client).get('/situs/resep.test')
+        hostPage.assertStatus(200)
+        assert.include(hostPage.text(), '<title>resep.test: Resep Nusantara — carikan.id</title>')
+
+        const upperCase = await search(client).get('/situs/RESEP.test').redirects(0)
+        upperCase.assertStatus(301)
+        upperCase.assertHeader('location', '/situs/resep.test')
+
+        // Host yang link-nya sudah masuk situs dialihkan ke halaman situs itu.
+        const moved = await search(client).get('/situs/merek.test').redirects(0)
+        moved.assertStatus(301)
+        moved.assertHeader('location', '/situs/merek-kita')
+    })
+
+    test('link yang dihapus atau diblokir Nawala tidak punya halaman dan tidak masuk sitemap', async ({
+        client,
+        assert,
+    }) => {
+        const deleted = await createDomain({ host: 'lama.test', url: 'https://lama.test' })
+        await softDelete(deleted)
+        await createDomain({
+            host: 'blokir.test',
+            url: 'https://blokir.test',
+            nawalaStatus: 'blocked',
+        })
+        await createDomain({ host: 'aktif.test', url: 'https://aktif.test' })
+
+        assert.equal(await statusOf(client, '/situs/lama.test'), 404)
+        assert.equal(await statusOf(client, '/situs/blokir.test'), 404)
+        assert.equal(await statusOf(client, '/situs/tidak-ada'), 404)
+
+        const sitemap = await search(client).get('/sitemaps/situs-1.xml')
+        sitemap.assertStatus(200)
+        assert.include(sitemap.text(), '<loc>https://cekcari.com/situs/aktif.test</loc>')
+        assert.notInclude(sitemap.text(), 'lama.test')
+        assert.notInclude(sitemap.text(), 'blokir.test')
+
+        const directory = await search(client).get('/situs')
+        assert.include(directory.text(), 'href="/situs/aktif.test"')
+        assert.notInclude(directory.text(), 'blokir.test')
+    })
+
+    test('direktori urut abjad, bisa dirayapi tanpa JavaScript, dan nomor halaman tidak sah dijawab 404', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({ host: 'zebra.test', url: 'https://zebra.test' })
+        await createDomain({ host: 'apel.test', url: 'https://apel.test' })
+
+        const response = await search(client).get('/situs')
+        response.assertStatus(200)
+        const html = response.text()
+        assert.include(html, '<title>Direktori situs — carikan.id</title>')
+        assert.include(html, '<link rel="canonical" href="https://cekcari.com/situs">')
+        assert.isBelow(html.indexOf('/situs/apel.test'), html.indexOf('/situs/zebra.test'))
+        assert.include(html, '<form action="/cari" method="get" role="search"')
+
+        assert.equal(await statusOf(client, '/situs?halaman=2'), 404)
+        assert.equal(await statusOf(client, '/situs?halaman=abc'), 404)
+    })
+
+    test('halaman topik hanya diindeks bila berisi cukup situs', async ({ client, assert }) => {
+        const first = await createDomain({ host: 'kopi-a.test', url: 'https://kopi-a.test' })
+        const kopi = await attachTag(first, 'kopi')
+
+        const thin = await search(client).get('/topik/kopi')
+        thin.assertStatus(200)
+        assert.include(thin.text(), '<meta name="robots" content="noindex, follow">')
+        assert.notInclude(await textOf(client, '/sitemaps/topik.xml'), '/topik/kopi')
+
+        const second = await createDomain({ host: 'kopi-b.test', url: 'https://kopi-b.test' })
+        await second.related('tags').attach([kopi.id])
+
+        const indexed = await search(client).get('/topik/kopi')
+        assert.include(indexed.text(), '<meta name="robots" content="index, follow">')
+        assert.include(indexed.text(), 'Situs tentang kopi')
+        assert.include(indexed.text(), 'href="/situs/kopi-a.test"')
+        assert.include(indexed.text(), 'href="/situs/kopi-b.test"')
+        assert.include(
+            await textOf(client, '/sitemaps/topik.xml'),
+            '<loc>https://cekcari.com/topik/kopi</loc>'
+        )
+        assert.include(
+            await textOf(client, '/sitemap.xml'),
+            '<loc>https://cekcari.com/sitemaps/topik.xml</loc>'
+        )
+
+        assert.equal(await statusOf(client, '/topik/tidak-ada'), 404)
+    })
+
+    test('teks dari database di-escape di HTML maupun di data terstruktur', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({
+            host: 'nakal.test',
+            url: 'https://nakal.test',
+            title: '</script><script>alert(1)</script>',
+            description: '<img src=x onerror=alert(1)>',
+        })
+
+        const html = await textOf(client, '/situs/nakal.test')
+
+        assert.notInclude(html, '<script>alert(1)</script>')
+        assert.notInclude(html, '<img src=x')
+        assert.include(html, '"description":"\\u003Cimg src=x onerror=alert(1)\\u003E"')
+    })
+
+    test('sitemap mencantumkan tanggal perubahan terakhir setiap situs', async ({
+        client,
+        assert,
+    }) => {
+        const domain = await createDomain({ host: 'tanggal.test', url: 'https://tanggal.test' })
+        domain.lastCrawledAt = DateTime.fromISO('2030-01-15T10:00:00Z')
+        await domain.save()
+
+        const sitemap = await search(client).get('/sitemaps/situs-1.xml')
+
+        assert.include(sitemap.text(), '<lastmod>2030-01-15</lastmod>')
+    })
+})
+
+test.group('Direktori situs: alamat utama di Google', (group) => {
+    group.each.setup(() => testUtils.db().withGlobalTransaction())
+    group.each.setup(() => {
+        seo.canonicalUrl = 'https://carikan.id'
+
+        return () => {
+            seo.canonicalUrl = null
+        }
+    })
+
+    test('canonical, robots.txt, dan sitemap menunjuk SEO_CANONICAL_URL', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({ host: 'utama.test', url: 'https://utama.test' })
+
+        const home = await search(client).get('/')
+        assert.include(home.text(), '<link rel="canonical" href="https://carikan.id/">')
+
+        const profile = await search(client).get('/situs/utama.test')
+        assert.include(
+            profile.text(),
+            '<link rel="canonical" href="https://carikan.id/situs/utama.test">'
+        )
+        // Tautan di dalam halaman tetap relatif: pengunjung tidak dipindah ke domain lain.
+        assert.include(profile.text(), 'href="/situs"')
+
+        const robots = await search(client).get('/robots.txt')
+        assert.include(robots.text(), 'Sitemap: https://carikan.id/sitemap.xml')
+
+        const sitemap = await search(client).get('/sitemaps/situs-1.xml')
+        assert.include(sitemap.text(), '<loc>https://carikan.id/situs/utama.test</loc>')
+    })
+})
+
+test.group('Direktori situs: server uji', (group) => {
+    group.each.setup(() => testUtils.db().withGlobalTransaction())
+    group.each.setup(() => {
+        seo.isIndexingAllowed = false
+
+        return () => {
+            seo.isIndexingAllowed = true
+        }
+    })
+
+    test('halaman direktori dan situs tidak diindeks', async ({ client, assert }) => {
+        await createDomain({ host: 'uji.test', url: 'https://uji.test' })
+
+        for (const path of ['/situs', '/situs/uji.test']) {
+            const response = await search(client).get(path)
+
+            response.assertStatus(200)
+            response.assertHeader('x-robots-tag', 'noindex, nofollow')
+            assert.include(response.text(), '<meta name="robots" content="noindex, nofollow">')
+            assert.notInclude(response.text(), 'rel="canonical"')
+        }
+    })
+})

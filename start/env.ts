@@ -16,6 +16,9 @@ export default await Env.create(new URL('../', import.meta.url), {
     SEARCH_EXTRA_DOMAINS: Env.schema.string.optional(),
     // Alamat lengkap domain pencarian untuk canonical, sitemap, dan Open Graph.
     SEARCH_URL: Env.schema.string({ format: 'url', tld: false }),
+    // Alamat utama di Google (mis. https://carikan.id): semua domain pencarian memakai canonical
+    // dan sitemap ke alamat ini agar tidak dianggap konten ganda. Kosong = tiap domain memakai alamatnya sendiri.
+    SEO_CANONICAL_URL: Env.schema.string.optional({ format: 'url', tld: false }),
     GOOGLE_SITE_VERIFICATION: Env.schema.string.optional(),
     // Kode verifikasi Bing Webmaster Tools (meta msvalidate.01); kosong = tidak dipasang.
     BING_SITE_VERIFICATION: Env.schema.string.optional(),
