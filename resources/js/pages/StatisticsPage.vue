@@ -33,7 +33,6 @@ const PER_PAGE = 20;
 const SITE_COLUMN_CLASSES = {
     rank: 'w-14 text-right',
     site: '',
-    owner: 'hidden w-56 lg:table-cell',
     clicks: 'w-24 text-right',
     uniqueClicks: 'hidden w-36 text-right sm:table-cell',
 };
@@ -229,24 +228,8 @@ const siteColumns = [
                             : null,
                     ]),
                     h('p', { class: 'truncate text-xs text-ink-500' }, siteSummary(row.original)),
-                    canViewAll.value && row.original.managers.length > 0
-                        ? h('p', { class: 'mt-0.5 truncate text-xs text-ink-500 lg:hidden' }, `Dikelola ${managerNames(row.original.managers)}`)
-                        : null,
                 ]),
             ]),
-    },
-    {
-        id: 'owner',
-        header: 'Pengelola',
-        cell: ({ row }) =>
-            row.original.managers.length === 0
-                ? h('p', { class: 'text-sm text-ink-400' }, 'Belum ada member')
-                : h('div', { class: 'min-w-0' }, [
-                      h('p', { class: 'truncate text-sm text-ink-800' }, managerNames(row.original.managers)),
-                      row.original.managers.length === 1
-                          ? h('p', { class: 'truncate font-mono text-xs text-ink-500' }, row.original.managers[0].email)
-                          : null,
-                  ]),
     },
     {
         id: 'clicks',
@@ -271,20 +254,9 @@ function siteSummary(site) {
     return site.top_link && site.top_link.clicks > 0 ? `${linkCount} · terbanyak ${site.top_link.host}` : linkCount;
 }
 
-function managerNames(managers) {
-    const names = managers.slice(0, 2).map((manager) => manager.name).join(', ');
-
-    return managers.length > 2 ? `${names} +${managers.length - 2}` : names;
-}
-
-// Kolom pemilik hanya berarti bagi superadmin yang melihat situs semua member.
-const visibleSiteColumns = computed(() => (canViewAll.value ? siteColumns : siteColumns.filter((column) => column.id !== 'owner')));
-
 const siteTable = useTable({
     features: tableFeatures({}),
-    get columns() {
-        return visibleSiteColumns.value;
-    },
+    columns: siteColumns,
     data: domains,
 });
 

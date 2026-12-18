@@ -133,10 +133,10 @@ test.group('Statistik di panel', (group) => {
                 [quiet.id, 1, 1],
             ]
         )
-        // Link tanpa situs tampil sendiri, dengan pemiliknya sebagai pengelola.
+        // Link tanpa situs tampil sendiri; nama pengelola tidak ikut ditampilkan.
         assert.equal(items[0].kind, 'link')
         assert.equal(items[0].top_link.host, popular.host)
-        assert.deepEqual(items[0].managers, [{ name: member.name, email: member.email }])
+        assert.notProperty(items[0], 'managers')
     })
 
     test('klik dijumlahkan per situs (grup link), bukan per domain', async ({ client, assert }) => {
@@ -180,10 +180,6 @@ test.group('Statistik di panel', (group) => {
         )
         assert.equal(items[0].top_link.id, mirror.id)
         assert.notEqual(items[0].top_link.id, quiet.id)
-        assert.sameMembers(
-            items[0].managers.map((manager: { email: string }) => manager.email),
-            [rina.email, budi.email]
-        )
     })
 
     test('link yang belum masuk situs digabung ke situs pengelolanya atau ke link bernama sama', async ({
@@ -239,11 +235,6 @@ test.group('Statistik di panel', (group) => {
                 ['link', longerName.id, 1, 1],
                 ['link', otherOwner.id, 1, 1],
             ]
-        )
-        const latoto = items.find((item: { id: number }) => item.id === latotoA.id)
-        assert.deepEqual(
-            latoto.managers.map((manager: { email: string }) => manager.email),
-            [yofvi.email]
         )
         assert.equal(items[0].top_link.id, looseOfSite.id)
     })

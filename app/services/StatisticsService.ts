@@ -33,8 +33,6 @@ export type ClickLink = {
     clicks: number
 }
 
-export type ClickManager = { name: string; email: string }
-
 // Nama situs yang lebih pendek (mis. "ID") terlalu mudah cocok dengan awal judul link lain.
 const MIN_MATCHED_SITE_NAME_LENGTH = 3
 
@@ -51,8 +49,6 @@ export type SiteClickRow = {
     unique_clicks: number
     // Link dengan klik terbanyak di baris ini.
     top_link: ClickLink | null
-    // Superadmin melihat siapa yang mengelola: member situs, atau pemilik link tanpa situs.
-    managers: ClickManager[]
 }
 
 export type DailyRecapRow = {
@@ -344,13 +340,10 @@ export default class StatisticsService {
             .limit(perPage)
             .offset((page - 1) * perPage)
 
-        const groupKeys = groups.map((row) => row.group_key as string)
-        const siteIds = groups.filter((row) => row.kind === 'site').map((row) => Number(row.id))
-        const linkIds = groups.filter((row) => row.kind === 'link').map((row) => Number(row.id))
-        const [topLinks, managers] = await Promise.all([
-            this.topLinksOf(withClicks, groupKeys),
-            viewer === null ? this.managersOf(siteIds, linkIds) : Promise.resolve(new Map()),
-        ])
+        const topLinks = await this.topLinksOf(
+            withClicks,
+            groups.map((row) => row.group_key as string)
+        )
 
         return {
             rows: groups.map((row: Record<string, string>) => ({
@@ -361,7 +354,6 @@ export default class StatisticsService {
                 clicks: Number(row.clicks),
                 unique_clicks: Number(row.unique_clicks),
                 top_link: topLinks.get(row.group_key) ?? null,
-                managers: managers.get(`${row.kind}:${row.id}`) ?? [],
             })),
             total: Number(countRow?.total ?? 0),
         }
@@ -459,34 +451,6 @@ export default class StatisticsService {
         }
 
         return topLinks
-    }
-
-    private async managersOf(
-        siteIds: number[],
-        linkIds: number[]
-    ): Promise<Map<string, ClickManager[]>> {
-        const [members, owners] = await Promise.all([
-            db
-                .from('site_user')
-                .join('users', 'users.id', 'site_user.user_id')
-                .whereIn('site_user.site_id', siteIds)
-                .orderBy('users.name')
-                .select('site_user.site_id as ref_id', 'users.name', 'users.email'),
-            db
-                .from('domains')
-                .join('users', 'users.id', 'domains.user_id')
-                .whereIn('domains.id', linkIds)
-                .select('domains.id as ref_id', 'users.name', 'users.email'),
-        ])
-
-        const managers = new Map<string, ClickManager[]>()
-        const add = (key: string, row: Record<string, string>) =>
-            managers.set(key, [...(managers.get(key) ?? []), { name: row.name, email: row.email }])
-
-        members.forEach((row) => add(`site:${row.ref_id}`, row))
-        owners.forEach((row) => add(`link:${row.ref_id}`, row))
-
-        return managers
     }
 
     private keywordsIn(period: StatisticsPeriod) {
