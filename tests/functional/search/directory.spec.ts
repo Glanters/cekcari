@@ -107,6 +107,71 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         moved.assertHeader('location', '/situs/merek-kita')
     })
 
+    test('link di layanan bersama seperti linklist.bio mendapat halaman per merek', async ({
+        client,
+        assert,
+    }) => {
+        await createDomain({
+            host: 'linklist.bio',
+            url: 'https://linklist.bio/DanaToto',
+            title: 'DANATOTO – Bandar Togel Online Terpercaya',
+        })
+        await createDomain({
+            host: 'linklist.bio',
+            url: 'https://linklist.bio/lunatogel',
+            title: 'LUNATOGEL',
+        })
+
+        const dana = await search(client).get('/situs/linklist.bio/danatoto')
+        dana.assertStatus(200)
+        assert.match(dana.text(), /<h1[^>]*>DANATOTO<\/h1>/)
+        assert.include(
+            dana.text(),
+            '<title>DANATOTO: alamat situs dan halamannya — carikan.id</title>'
+        )
+        assert.include(
+            dana.text(),
+            '<link rel="canonical" href="https://cekcari.com/situs/linklist.bio/danatoto">'
+        )
+        assert.notInclude(dana.text(), 'LUNATOGEL')
+
+        const luna = await search(client).get('/situs/linklist.bio/lunatogel')
+        luna.assertStatus(200)
+        assert.match(luna.text(), /<h1[^>]*>LUNATOGEL<\/h1>/)
+
+        // Host bersama tidak lagi punya satu halaman gabungan berisi banyak merek.
+        assert.equal(await statusOf(client, '/situs/linklist.bio'), 404)
+
+        const upperCase = await search(client).get('/situs/linklist.bio/DanaToto').redirects(0)
+        upperCase.assertStatus(301)
+        upperCase.assertHeader('location', '/situs/linklist.bio/danatoto')
+
+        const directory = await textOf(client, '/situs')
+        assert.include(directory, 'href="/situs/linklist.bio/danatoto"')
+        assert.include(directory, 'href="/situs/linklist.bio/lunatogel"')
+    })
+
+    test('link tanpa situs ikut ke situs mereknya bila pemiliknya member situs itu', async ({
+        client,
+        assert,
+    }) => {
+        const loose = await createDomain({
+            host: 'linklist.bio',
+            url: 'https://linklist.bio/hokijitu',
+            title: 'HOKIJITU - Link Login Resmi',
+        })
+        const site = await Site.create({ name: 'HOKIJITU' })
+        await site.related('members').attach([loose.userId])
+
+        const sitePage = await search(client).get('/situs/hokijitu')
+        sitePage.assertStatus(200)
+        assert.include(sitePage.text(), 'href="https://linklist.bio/hokijitu"')
+
+        const moved = await search(client).get('/situs/linklist.bio/hokijitu').redirects(0)
+        moved.assertStatus(301)
+        moved.assertHeader('location', '/situs/hokijitu')
+    })
+
     test('link yang dihapus atau diblokir Nawala tidak punya halaman dan tidak masuk sitemap', async ({
         client,
         assert,

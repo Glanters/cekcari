@@ -3,6 +3,7 @@ import db from '@adonisjs/lucid/services/db'
 import { statistics } from '#config/cekcari'
 import type User from '#models/user'
 import { whereAccessibleTo } from '#services/domainAccess'
+import { NAMED_SITE_LATERAL_SQL } from '#support/namedSite'
 
 export const STATISTICS_RANGES = ['today', 'yesterday', '7d', '30d', 'all'] as const
 export type StatisticsRange = (typeof STATISTICS_RANGES)[number]
@@ -32,9 +33,6 @@ export type ClickLink = {
     logo_url: string | null
     clicks: number
 }
-
-// Nama situs yang lebih pendek (mis. "ID") terlalu mudah cocok dengan awal judul link lain.
-const MIN_MATCHED_SITE_NAME_LENGTH = 3
 
 /**
  * Satu baris peringkat klik: situs (grup link, mis. "Indrabet") beserta semua link-nya, atau link yang
@@ -376,21 +374,7 @@ export default class StatisticsService {
                 .leftJoin('sites as s', (join) => {
                     join.on('s.id', '=', 'd.site_id').andOnNull('s.deleted_at')
                 })
-                .joinRaw(
-                    `LEFT JOIN LATERAL (
-                        SELECT ns.id, ns.name
-                        FROM sites ns
-                        JOIN site_user nsu ON nsu.site_id = ns.id AND nsu.user_id = d.user_id
-                        WHERE s.id IS NULL
-                            AND ns.deleted_at IS NULL
-                            AND char_length(btrim(ns.name)) >= ?
-                            AND upper(left(d.title, char_length(btrim(ns.name)))) = upper(btrim(ns.name))
-                            AND substr(d.title, char_length(btrim(ns.name)) + 1, 1) !~ '[[:alnum:]]'
-                        ORDER BY char_length(btrim(ns.name)) DESC, ns.id ASC
-                        LIMIT 1
-                    ) named_site ON true`,
-                    [MIN_MATCHED_SITE_NAME_LENGTH]
-                )
+                .joinRaw(NAMED_SITE_LATERAL_SQL)
                 .whereNull('d.deleted_at')
                 .if(viewer !== null, (query) => whereAccessibleTo(query, viewer!, 'd'))
                 .select(

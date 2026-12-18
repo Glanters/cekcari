@@ -30,7 +30,7 @@ for (const host of domains.allSearch) {
             router.get('/pasang-aplikasi', [SpaPagesController, 'installGuide'])
             // Isi database yang dibuka untuk mesin pencari, dirender lengkap di server.
             router.get('/situs', [DirectoryPagesController, 'index'])
-            router.get('/situs/:key', [DirectoryPagesController, 'show'])
+            router.get('/situs/*', [DirectoryPagesController, 'show'])
             router.get('/topik/:slug', [DirectoryPagesController, 'topic'])
             router.get('/unduh', [AndroidAppsController, 'download'])
             router.get('/.well-known/assetlinks.json', [AndroidAppsController, 'assetLinks'])

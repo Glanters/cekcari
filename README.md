@@ -84,7 +84,8 @@ Yang sudah ditangani aplikasi:
 - **Isi database dibuka untuk Google** lewat halaman yang dirender lengkap di server (`DirectoryPagesController`, `DirectoryService`, `resources/views/directory/`), tanpa JavaScript:
   - `/situs` — direktori semua situs, urut abjad, 100 per halaman (`?halaman=2`). Ditautkan dari beranda dan kaki setiap halaman direktori.
   - `/situs/{slug-situs}` — satu halaman per situs (grup link): semua alamatnya, deskripsi, topik, sampai 30 halaman hasil crawl, dan situs terkait. Data terstruktur `WebPage` + `BreadcrumbList`.
-  - `/situs/{host}` — link yang belum masuk situs, dikelompokkan per host. Host yang semua link-nya sudah masuk situs dialihkan 301 ke halaman situsnya; huruf besar dialihkan ke alamat baku.
+  - Link yang belum masuk situs ikut ke situs mereknya bila pemiliknya member situs itu dan judulnya diawali nama situs (aturan yang sama dengan peringkat klik di statistik, `app/support/namedSite.ts`).
+  - `/situs/{host}` — link tanpa situs di alamat utama host (mis. `tokoku.com`); `/situs/{host}/{jalur}` — link di layanan bersama (mis. `linklist.bio/danatoto`), satu halaman per alamat dengan nama merek dari awal judulnya. Alamat yang link-nya ada di halaman lain dialihkan 301 ke sana; huruf besar dialihkan ke alamat baku.
   - `/topik/{slug-tag}` — situs per topik. Topik dengan kurang dari 2 situs tetap bisa dibuka tetapi `noindex`, agar tidak dianggap halaman tipis.
   - Yang tampil sama dengan yang tampil di pencarian: link yang dihapus atau diblokir Nawala tidak punya halaman (404) dan tidak masuk sitemap.
   - Tautan keluar ke situs memakai `rel="nofollow ugc"`, sama seperti kartu hasil pencarian.

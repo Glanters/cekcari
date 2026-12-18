@@ -76,7 +76,9 @@ export default class DirectoryPagesController {
     }
 
     async show(ctx: HttpContext) {
-        const key = String(ctx.params.key)
+        // Alamat link di layanan bersama punya beberapa segmen, mis. /situs/linklist.bio/danatoto.
+        const segments: string[] = ctx.params['*'] ?? []
+        const key = segments.join('/')
         const lookup = await this.directory.lookup(key)
 
         if (lookup.kind === 'missing') {
@@ -97,7 +99,7 @@ export default class DirectoryPagesController {
         const detail = await this.directory.detailOf(entry)
         const base = canonicalUrlOf(ctx.request.hostname() ?? '')
         const titleCore =
-            entry.kind === 'site'
+            entry.kind !== 'host'
                 ? `${entry.name}: alamat situs dan halamannya`
                 : `${entry.name}: ${entry.links[0].title}`
         const breadcrumbs: Crumb[] = [

@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
+import { NAMED_SITE_LATERAL_SQL } from '#support/namedSite'
 import { slugOf } from '#support/slug'
 
 // Satu halaman direktori memuat 100 situs: cukup ringan dibuka di ponsel, tetap sedikit halaman untuk dirayapi.
@@ -12,19 +13,26 @@ const PAGE_CANDIDATES = 120
 const MAX_RELATED_ENTRIES = 8
 const RELATED_CANDIDATES = 200
 const MAX_DESCRIPTION_LENGTH = 220
+// Nama merek dari judul link dipotong agar tetap ringkas sebagai judul halaman.
+const MAX_BRAND_NAME_LENGTH = 60
 
 /**
  * Link yang boleh tampil di halaman publik sama dengan yang boleh tampil di pencarian: belum dihapus
- * dan tidak diblokir Nawala. Situs (grup) yang sudah dihapus dianggap tidak ada.
+ * dan tidak diblokir Nawala. Situs (grup) yang sudah dihapus dianggap tidak ada. Link yang belum masuk
+ * situs ikut ke situs mereknya dengan aturan yang sama seperti statistik (lihat namedSite).
  */
 const PUBLIC_DOMAINS_SQL = `
     FROM domains d
     LEFT JOIN sites s ON s.id = d.site_id AND s.deleted_at IS NULL
+    ${NAMED_SITE_LATERAL_SQL}
     WHERE d.deleted_at IS NULL AND d.nawala_status IS DISTINCT FROM 'blocked'`
+
+// Situs merek sebuah link: situs resminya, atau situs yang cocok dengan awal judulnya.
+const SITE_ID_SQL = 'COALESCE(s.id, named_site.id)'
 
 const DOMAIN_COLUMNS_SQL = `
     d.id, d.url, d.host, d.title, d.description, d.logo_url, d.is_promoted,
-    s.id AS site_id, s.name AS site_name,
+    ${SITE_ID_SQL} AS site_id, COALESCE(s.name, named_site.name) AS site_name,
     GREATEST(d.updated_at, COALESCE(d.last_crawled_at, d.updated_at)) AS modified_at`
 
 // Link promosi lebih dulu, lalu yang paling lama terdaftar: deskripsi situs diambil dari link pertama.
@@ -52,11 +60,15 @@ export type DirectoryLink = {
 }
 
 /**
- * Satu entri direktori = satu halaman /situs/{key}. Situs (grup link) memakai slug namanya;
- * link yang belum masuk situs dikelompokkan per host, karena host stabil walau judulnya berubah.
+ * Satu entri direktori = satu halaman /situs/{key}:
+ * - site: situs (grup link) dengan slug namanya, mis. /situs/dingdongtogel;
+ * - host: link tanpa situs di alamat utama sebuah host, mis. /situs/tokoku.com;
+ * - link: link tanpa situs di halaman layanan bersama, mis. /situs/linklist.bio/danatoto. Satu host
+ *   seperti linklist.bio memuat banyak merek berbeda, jadi setiap alamat mendapat halaman sendiri.
+ * Kunci host dan alamat dipakai (bukan judul) karena tetap stabil walau judulnya berubah.
  */
 export type DirectoryEntry = {
-    kind: 'site' | 'host'
+    kind: 'site' | 'host' | 'link'
     key: string
     name: string
     path: string
@@ -98,24 +110,35 @@ export default class DirectoryService {
     }
 
     /**
-     * Mencari entri dari alamat /situs/{key}. Host yang semua link-nya sudah masuk situs dialihkan
-     * ke halaman situs itu, supaya satu merek hanya punya satu halaman.
+     * Mencari entri dari alamat /situs/{key}. Alamat host yang semua link-nya ada di satu entri lain
+     * (mis. sudah masuk situs) dialihkan ke entri itu, supaya satu merek hanya punya satu halaman.
      */
     async lookup(key: string): Promise<EntryLookup> {
         const normalizedKey = key.toLowerCase()
         const siteSlugs = await this.siteSlugs()
 
         if (normalizedKey.includes('.')) {
-            const rows = await this.domainRows('AND lower(d.host) = ?', [normalizedKey])
-            const looseRows = rows.filter((row) => row.site_id === null)
+            const host = normalizedKey.split('/')[0]
+            const rows = await this.domainRows('AND lower(d.host) = ?', [host])
+            const entries = groupIntoEntries(rows, siteSlugs)
+            const entry = entries.find((candidate) => candidate.key === normalizedKey)
 
-            if (looseRows.length > 0) {
-                return { kind: 'found', entry: groupIntoEntries(looseRows, siteSlugs)[0] }
+            if (entry) {
+                return { kind: 'found', entry }
             }
 
-            const movedSlug = rows.length > 0 ? siteSlugs.get(Number(rows[0].site_id)) : undefined
+            // Alamat link yang ternyata milik situs merek (mis. linklist.bio/hokijitu) dialihkan ke situsnya.
+            const owner = entries.find((candidate) =>
+                candidate.links.some((link) => addressKeyOf(link.url, link.host) === normalizedKey)
+            )
 
-            return movedSlug ? { kind: 'moved', path: pathOf(movedSlug) } : { kind: 'missing' }
+            if (owner) {
+                return { kind: 'moved', path: owner.path }
+            }
+
+            return normalizedKey === host && entries.length === 1
+                ? { kind: 'moved', path: entries[0].path }
+                : { kind: 'missing' }
         }
 
         const siteId = [...siteSlugs].find(([, slug]) => slug === normalizedKey)?.[0]
@@ -124,7 +147,7 @@ export default class DirectoryService {
             return { kind: 'missing' }
         }
 
-        const rows = await this.domainRows('AND s.id = ?', [siteId])
+        const rows = await this.domainRows(`AND ${SITE_ID_SQL} = ?`, [siteId])
 
         return rows.length > 0
             ? { kind: 'found', entry: groupIntoEntries(rows, siteSlugs)[0] }
@@ -169,11 +192,11 @@ export default class DirectoryService {
             rows: { slug: string; entry_count: string; modified_at: Date }[]
         }>(
             `SELECT t.slug,
-                COUNT(DISTINCT COALESCE('site:' || s.id, 'host:' || lower(d.host))) AS entry_count,
+                COUNT(DISTINCT COALESCE('site:' || ${SITE_ID_SQL}, 'link:' || lower(split_part(d.url, '://', 2)))) AS entry_count,
                 MAX(GREATEST(d.updated_at, COALESCE(d.last_crawled_at, d.updated_at))) AS modified_at
             ${PUBLIC_DOMAINS_SQL.replace('FROM domains d', 'FROM domains d JOIN domain_tag dt ON dt.domain_id = d.id JOIN tags t ON t.id = dt.tag_id')}
             GROUP BY t.id, t.slug
-            HAVING COUNT(DISTINCT COALESCE('site:' || s.id, 'host:' || lower(d.host))) >= ?
+            HAVING COUNT(DISTINCT COALESCE('site:' || ${SITE_ID_SQL}, 'link:' || lower(split_part(d.url, '://', 2)))) >= ?
             ORDER BY t.slug`,
             [MIN_INDEXED_TOPIC_ENTRIES]
         )
@@ -200,7 +223,9 @@ export default class DirectoryService {
      */
     private async siteSlugs(): Promise<Map<number, string>> {
         const result = await db.rawQuery<{ rows: { id: number | string; name: string }[] }>(
-            `SELECT DISTINCT s.id, s.name ${PUBLIC_DOMAINS_SQL} AND s.id IS NOT NULL ORDER BY s.id`
+            `SELECT DISTINCT ${SITE_ID_SQL} AS id, COALESCE(s.name, named_site.name) AS name
+            ${PUBLIC_DOMAINS_SQL} AND ${SITE_ID_SQL} IS NOT NULL
+            ORDER BY id`
         )
         const slugs = new Map<number, string>()
         const used = new Set<string>()
@@ -277,7 +302,7 @@ export default class DirectoryService {
             ${PUBLIC_DOMAINS_SQL.replace('FROM domains d', 'FROM domains d JOIN domain_tag dt ON dt.domain_id = d.id')}
                 AND dt.tag_id IN (SELECT tag_id FROM domain_tag WHERE domain_id = ANY(?))
                 AND NOT (d.id = ANY(?))
-            GROUP BY d.id, s.id
+            GROUP BY d.id, s.id, s.name, named_site.id, named_site.name
             ORDER BY shared_tags DESC, d.id ASC
             LIMIT ?`,
             [domainIds, domainIds, RELATED_CANDIDATES]
@@ -297,7 +322,9 @@ function groupIntoEntries(rows: DomainRow[], siteSlugs: Map<number, string>): Di
 
     for (const row of rows) {
         const siteSlug = row.site_id === null ? undefined : siteSlugs.get(Number(row.site_id))
-        const key = siteSlug ?? row.host.toLowerCase()
+        const addressKey = addressKeyOf(row.url, row.host)
+        const kind = siteSlug ? 'site' : addressKey.includes('/') ? 'link' : 'host'
+        const key = siteSlug ?? addressKey
         const modified = DateTime.fromJSDate(row.modified_at)
         const link: DirectoryLink = {
             id: Number(row.id),
@@ -316,9 +343,14 @@ function groupIntoEntries(rows: DomainRow[], siteSlugs: Map<number, string>): Di
         }
 
         entries.set(key, {
-            kind: siteSlug ? 'site' : 'host',
+            kind,
             key,
-            name: siteSlug ? (row.site_name ?? key) : key,
+            name:
+                kind === 'site'
+                    ? (row.site_name ?? key)
+                    : kind === 'link'
+                      ? brandNameOf(link.title, key)
+                      : key,
             path: pathOf(key),
             description: link.description,
             links: [link],
@@ -329,8 +361,49 @@ function groupIntoEntries(rows: DomainRow[], siteSlugs: Map<number, string>): Di
     return [...entries.values()]
 }
 
+/**
+ * Kunci halaman link tanpa situs: host saja untuk alamat utama (https://tokoku.com/), atau host + jalur
+ * untuk halaman di layanan bersama (https://linklist.bio/DanaToto -> linklist.bio/danatoto).
+ */
+function addressKeyOf(url: string, host: string): string {
+    const hostKey = host.toLowerCase()
+    let path = ''
+
+    try {
+        path = new URL(url).pathname
+    } catch {
+        return hostKey
+    }
+
+    const segments = path
+        .split('/')
+        .map((segment) => safeDecode(segment).trim().toLowerCase())
+        .filter((segment) => segment !== '')
+
+    return segments.length === 0 ? hostKey : [hostKey, ...segments].join('/')
+}
+
+function safeDecode(segment: string): string {
+    try {
+        return decodeURIComponent(segment)
+    } catch {
+        return segment
+    }
+}
+
+/**
+ * Nama merek dari judul link di layanan bersama: bagian sebelum pemisah pertama,
+ * mis. "DANATOTO – Bandar Togel Online" -> "DANATOTO". Judul tanpa pemisah dipakai utuh.
+ */
+function brandNameOf(title: string, fallback: string): string {
+    const [head] = title.split(/\s+[–—|:-]\s+|\s*\|\s*/)
+    const name = head.trim().length >= 2 ? head.trim() : title.trim()
+
+    return name === '' ? fallback : shorten(name, MAX_BRAND_NAME_LENGTH)
+}
+
 function pathOf(key: string): string {
-    return `/situs/${encodeURIComponent(key)}`
+    return `/situs/${key.split('/').map(encodeURIComponent).join('/')}`
 }
 
 function sortByName(entries: DirectoryEntry[]): DirectoryEntry[] {
