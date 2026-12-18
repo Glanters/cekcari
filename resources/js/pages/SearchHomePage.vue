@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { LayoutList, Smartphone } from 'lucide-vue-next';
+import { Smartphone } from 'lucide-vue-next';
 import AppLogo from '@/components/AppLogo.vue';
 import InstallAppPrompt from '@/components/InstallAppPrompt.vue';
 import SearchBox from '@/components/SearchBox.vue';
@@ -46,14 +46,6 @@ function search(keyword) {
         </div>
 
         <nav class="absolute bottom-6 flex flex-wrap items-center justify-center gap-x-2" aria-label="Tautan situs">
-            <!-- Direktori dirender di server (bukan rute Vue), jadi memakai tautan biasa. -->
-            <a
-                href="/situs"
-                class="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-ink-400 transition-colors hover:text-brand-300"
-            >
-                <LayoutList class="size-4" aria-hidden="true" />
-                Direktori situs
-            </a>
             <RouterLink
                 :to="{ name: 'install-guide' }"
                 class="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-ink-400 transition-colors hover:text-brand-300"
@@ -64,4 +56,18 @@ function search(keyword) {
         </nav>
         <InstallAppPrompt />
     </main>
+    <!--
+        Footer di bawah lipatan layar: beranda tetap bersih saat dibuka, sementara tautan ke direktori
+        tetap ada seperti footer biasa. Inilah jalan Google dari beranda ke semua halaman situs; jangan
+        disembunyikan (huruf nol, warna sama dengan latar) karena Google menganggapnya tautan tersembunyi.
+        Direktori dirender di server, jadi memakai tautan biasa, bukan RouterLink.
+    -->
+    <footer class="flex justify-center bg-ink-950 px-4 py-6">
+        <a
+            href="/situs"
+            class="inline-flex items-center rounded-full px-3 py-2 text-xs text-ink-500 transition-colors hover:text-ink-300"
+        >
+            Direktori situs
+        </a>
+    </footer>
 </template>
