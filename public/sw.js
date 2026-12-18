@@ -5,14 +5,18 @@
 //   beranda tetap terbuka offline walau pengunjung baru sekali membuka satu halaman.
 //   Halaman memuat service worker ini dengan ?build=<versi>, jadi setiap build baru memicu pemasangan ulang.
 // - API pencarian: selalu dari jaringan, tidak pernah disimpan, supaya hasil selalu terbaru.
-// Naikkan CACHE_VERSION bila strategi cache berubah; cache lama dihapus saat service worker baru aktif.
+// Naikkan CACHE_VERSION bila strategi cache berubah; cache lama dihapus saat service worker baru aktif
+// (v3: membuang APK yang terlanjur tersimpan sebagai halaman oleh v2).
 
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const PAGE_CACHE = `cekcari-pages-${CACHE_VERSION}`;
 const ASSET_CACHE = `cekcari-assets-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK_URL = '/';
 const BUILD_MANIFEST_URL = '/build/manifest.json';
 const APP_ENTRIES = ['resources/js/search.js', 'resources/css/app.css'];
+// Berkas unduhan (APK) diserahkan langsung ke browser. Bila lewat service worker, unduhan baru mulai
+// setelah seluruh APK selesai disalin ke cache halaman, dan di Chrome Android sering gagal.
+const DOWNLOAD_PATHS = ['/unduh'];
 
 const PRECACHE_URLS = [
     '/',
@@ -138,7 +142,8 @@ async function networkFirstPage(request) {
     try {
         const response = await fetch(request);
 
-        if (response.ok) {
+        // Hanya halaman HTML yang disimpan untuk dibuka offline, bukan berkas lain.
+        if (response.ok && (response.headers.get('Content-Type') ?? '').includes('text/html')) {
             const cache = await caches.open(PAGE_CACHE);
             await cache.put(request, response.clone());
         }
@@ -159,8 +164,13 @@ self.addEventListener('fetch', (event) => {
     const { request } = event;
     const url = new URL(request.url);
 
-    // Hanya permintaan GET ke domain ini yang ditangani; selebihnya (API, logo situs dari storage, dll.) apa adanya.
-    if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+    // Hanya permintaan GET ke domain ini yang ditangani; selebihnya (API, unduhan, logo situs, dll.) apa adanya.
+    if (
+        request.method !== 'GET' ||
+        url.origin !== self.location.origin ||
+        url.pathname.startsWith('/api/') ||
+        DOWNLOAD_PATHS.includes(url.pathname)
+    ) {
         return;
     }
 
