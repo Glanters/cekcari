@@ -24,6 +24,13 @@ const MAX_POPULAR_SEARCHES = 10
 // Nama merek yang lebih pendek (mis. "id") akan cocok dengan hampir semua kata kunci.
 const MIN_BRAND_TERM_LENGTH = 4
 const MAX_RELATED_TOPICS = 12
+const MAX_BRAND_ALIASES = 3
+// Maksud pencarian yang ikut ditulis di judul halaman bila pengunjung memang mengetiknya bersama nama
+// merek, mis. "dingdongtogel login". Urutan di sini adalah urutan tampilnya di judul.
+const SEARCH_INTENTS = [
+    { word: 'login', label: 'Login' },
+    { word: 'daftar', label: 'Daftar' },
+]
 
 /**
  * Link yang boleh tampil di halaman publik sama dengan yang boleh tampil di pencarian: belum dihapus
@@ -97,6 +104,10 @@ export type EntryDetail = {
     tags: DirectoryTag[]
     related: DirectoryEntry[]
     popularSearches: PopularSearch[]
+    // Cara lain pengunjung menulis nama merek, mis. "dingdong togel" untuk DINGDONGTOGEL.
+    aliases: string[]
+    // Label maksud pencarian yang sering diketik bersama nama merek, mis. ["Login", "Daftar"].
+    intents: string[]
 }
 
 export type EntryLookup =
@@ -183,6 +194,8 @@ export default class DirectoryService {
             pages,
             tags,
             popularSearches,
+            aliases: aliasesOf(entry, popularSearches),
+            intents: intentsOf(popularSearches),
             related: await this.relatedTo(entry, domainIds),
         }
     }
@@ -512,6 +525,27 @@ function brandTermsOf(entry: DirectoryEntry): string[] {
     return [...new Set(names.map(compactText))].filter(
         (term) => term.length >= MIN_BRAND_TERM_LENGTH
     )
+}
+
+/**
+ * Kata kunci populer yang sama persis dengan nama entri bila spasi dan tanda bacanya diabaikan,
+ * mis. "dana toto" untuk DANATOTO. Diurutkan dari yang paling sering dicari.
+ */
+function aliasesOf(entry: DirectoryEntry, searches: PopularSearch[]): string[] {
+    const name = compactText(entry.name)
+    const aliases = searches
+        .map((search) => search.keyword.replace(/\s+/g, ' ').trim().toLowerCase())
+        .filter((keyword) => compactText(keyword) === name && keyword !== entry.name.toLowerCase())
+
+    return [...new Set(aliases)].slice(0, MAX_BRAND_ALIASES)
+}
+
+function intentsOf(searches: PopularSearch[]): string[] {
+    const words = new Set(
+        searches.flatMap((search) => search.keyword.toLowerCase().split(/[^\p{L}\p{N}]+/u))
+    )
+
+    return SEARCH_INTENTS.filter((intent) => words.has(intent.word)).map((intent) => intent.label)
 }
 
 function pathOf(key: string): string {

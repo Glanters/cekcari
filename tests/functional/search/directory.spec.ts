@@ -60,16 +60,21 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         const html = response.text()
         assert.include(
             html,
-            '<title>Toko Bunga Mawar: link, alamat, dan halaman situs — carikan.id</title>'
+            '<title>Toko Bunga Mawar: Link Terbaru dan Alamat Situs — carikan.id</title>'
         )
         assert.include(html, '<meta name="robots" content="index, follow">')
         assert.include(
             html,
             '<link rel="canonical" href="https://cekcari.com/situs/toko-bunga-mawar">'
         )
+        // Cuplikan dibuka dengan nama, jumlah alamat, dan tanggal pembaruan, lalu deskripsi pemilik dan topik.
+        assert.match(
+            html,
+            /<meta name="description" content="Link terbaru Toko Bunga Mawar: 2 alamat terdaftar di carikan\.id, diperbarui \d{1,2} \S+ \d{4}\. Karangan bunga segar dikirim hari yang sama\. Topik: bunga\.">/
+        )
         assert.include(
             html,
-            '<meta name="description" content="Karangan bunga segar dikirim hari yang sama. Topik: bunga.">'
+            'Link terbaru Toko Bunga Mawar: 2 alamat yang terdaftar di carikan.id.'
         )
         assert.match(html, /<h1[^>]*>Toko Bunga Mawar<\/h1>/)
         assert.include(html, 'href="https://mawar.test"')
@@ -128,7 +133,7 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         assert.match(dana.text(), /<h1[^>]*>DANATOTO<\/h1>/)
         assert.include(
             dana.text(),
-            '<title>DANATOTO: link, alamat, dan halaman situs — carikan.id</title>'
+            '<title>DANATOTO: Link Terbaru dan Alamat Situs — carikan.id</title>'
         )
         assert.include(
             dana.text(),
@@ -197,6 +202,7 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
             })
 
         await recordSearch('dingdongtogel login', 7)
+        await recordSearch('ding dong togel', 4)
         await recordSearch('link ding dong togel', 3)
         await recordSearch('dingdong88 alternatif', 2)
         // Hanya sekali dicari, terlalu lama, atau tidak memuat nama merek: tidak ditampilkan.
@@ -214,7 +220,25 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         assert.notInclude(html, 'dingdongtogel rahasia')
         assert.notInclude(html, 'dingdongtogel lama')
         assert.notInclude(html, 'resep rendang')
-        assert.include(html, '"keywords":"togel online, dingdongtogel login, link ding dong togel')
+        assert.include(
+            html,
+            '"keywords":"togel online, dingdongtogel login, ding dong togel, link ding dong togel'
+        )
+
+        // Kata kunci itu juga dipakai di judul, kalimat pembuka, dan nama lain di data terstruktur.
+        assert.include(
+            html,
+            '<title>DINGDONGTOGEL (ding dong togel): Link Login Terbaru — carikan.id</title>'
+        )
+        assert.include(html, 'Link terbaru DINGDONGTOGEL, juga dicari sebagai “ding dong togel”')
+        assert.include(html, '"alternateName":["ding dong togel"]')
+
+        // Judul yang terlalu panjang melepas nama lain lebih dulu, bukan memotong maksud pencariannya.
+        await recordSearch('daftar dingdongtogel', 2)
+        assert.include(
+            await textOf(client, '/situs/dingdongtogel'),
+            '<title>DINGDONGTOGEL: Link Login &amp; Daftar Terbaru — carikan.id</title>'
+        )
     })
 
     test('halaman topik menautkan semua topik dan topik terkaitnya', async ({ client, assert }) => {
@@ -279,7 +303,7 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         const response = await search(client).get('/situs')
         response.assertStatus(200)
         const html = response.text()
-        assert.include(html, '<title>Direktori situs — carikan.id</title>')
+        assert.include(html, '<title>Daftar situs dan link terbaru A–Z — carikan.id</title>')
         assert.include(html, '<link rel="canonical" href="https://cekcari.com/situs">')
         assert.isBelow(html.indexOf('/situs/apel.test'), html.indexOf('/situs/zebra.test'))
         assert.include(html, '<form action="/cari" method="get" role="search"')
@@ -302,7 +326,11 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
 
         const indexed = await search(client).get('/topik/kopi')
         assert.include(indexed.text(), '<meta name="robots" content="index, follow">')
-        assert.include(indexed.text(), 'Situs tentang kopi')
+        assert.include(
+            indexed.text(),
+            '<title>Daftar situs kopi: 2 situs dan link terbaru — carikan.id</title>'
+        )
+        assert.include(indexed.text(), 'Daftar situs kopi')
         assert.include(indexed.text(), 'href="/situs/kopi-a.test"')
         assert.include(indexed.text(), 'href="/situs/kopi-b.test"')
         assert.include(

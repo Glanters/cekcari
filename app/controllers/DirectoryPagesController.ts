@@ -5,9 +5,9 @@ import { seo } from '#config/cekcari'
 import SpaPagesController from '#controllers/SpaPagesController'
 import DirectoryService, {
     type DirectoryEntry,
+    type EntryDetail,
     type DirectoryLink,
     type DirectoryPage,
-    type DirectoryTag,
     MIN_INDEXED_TOPIC_ENTRIES,
     type Paginated,
 } from '#services/DirectoryService'
@@ -55,8 +55,8 @@ export default class DirectoryPagesController {
 
         return this.renderList(ctx, {
             seo: {
-                title: `Direktori situs${pageSuffix} — ${seo.siteName}`,
-                description: `Daftar ${result.total.toLocaleString('id-ID')} situs yang terdaftar di ${seo.siteName}, urut abjad, lengkap dengan alamat dan halaman-halamannya.`,
+                title: `Daftar situs dan link terbaru A–Z${pageSuffix} — ${seo.siteName}`,
+                description: `Daftar ${result.total.toLocaleString('id-ID')} situs yang terdaftar di ${seo.siteName}, urut abjad, lengkap dengan link terbaru, alamat, dan halaman-halamannya.`,
                 canonical: `${base}${path}`,
                 robots: 'index, follow',
                 structuredData: collectionData(base, path, 'Direktori situs', [
@@ -99,10 +99,6 @@ export default class DirectoryPagesController {
 
         const detail = await this.directory.detailOf(entry)
         const base = canonicalUrlOf(ctx.request.hostname() ?? '')
-        const titleCore =
-            entry.kind !== 'host'
-                ? `${entry.name}: link, alamat, dan halaman situs`
-                : `${entry.name}: ${entry.links[0].title}`
         const breadcrumbs: Crumb[] = [
             { name: 'Beranda', url: '/' },
             { name: 'Direktori situs', url: '/situs' },
@@ -112,17 +108,15 @@ export default class DirectoryPagesController {
         return ctx.view.render('directory/show', {
             ...this.layoutData(ctx),
             page: withIndexingPolicy(ctx, {
-                title: `${limitText(titleCore, MAX_TITLE_CORE)} — ${seo.siteName}`,
-                description: metaDescriptionOf(entry, detail.pages.length, detail.tags),
+                title: `${limitText(titleCoreOf(entry, detail), MAX_TITLE_CORE)} — ${seo.siteName}`,
+                description: metaDescriptionOf(entry, detail),
                 canonical: `${base}${entry.path}`,
                 robots: 'index, follow',
-                structuredData: entryData(base, entry, breadcrumbs, [
-                    ...detail.tags.map((tag) => tag.name),
-                    ...detail.popularSearches.map((search) => search.keyword),
-                ]),
+                structuredData: entryData(base, entry, breadcrumbs, detail),
             }),
             breadcrumbs,
             entry: presentEntry(entry),
+            lead: leadOf(entry, detail),
             links: entry.links.map(presentLink),
             pages: detail.pages.map(presentPage),
             tags: detail.tags.map((tag) => ({ name: tag.name, path: topicPathOf(tag.slug) })),
@@ -192,11 +186,11 @@ export default class DirectoryPagesController {
         const basePath = topicPathOf(tag.slug)
         const path = pagedPath(basePath, page)
         const pageSuffix = page > 1 ? ` — halaman ${page}` : ''
-        const heading = `Situs tentang ${tag.name}`
+        const heading = `Daftar situs ${tag.name}`
 
         return this.renderList(ctx, {
             seo: {
-                title: `${limitText(heading, MAX_TITLE_CORE)}${pageSuffix} — ${seo.siteName}`,
+                title: `${limitText(`${heading}: ${result.total.toLocaleString('id-ID')} situs dan link terbaru`, MAX_TITLE_CORE)}${pageSuffix} — ${seo.siteName}`,
                 description: `${result.total.toLocaleString('id-ID')} situs dengan topik ${tag.name} di ${seo.siteName}, lengkap dengan alamat dan halaman-halamannya.`,
                 canonical: `${base}${path}`,
                 // Topik yang isinya terlalu sedikit tidak diindeks agar tidak dianggap halaman tipis.
@@ -345,32 +339,67 @@ function displayUrlOf(url: string): string {
 }
 
 /**
- * Deskripsi situs dari pemiliknya, ditambah topiknya bila masih ada ruang, supaya kata kunci topik
- * ikut tampil di cuplikan Google. Situs tanpa deskripsi mendapat kalimat dari data yang ada.
+ * Inti judul halaman situs. Judul memuat kata yang benar-benar diketik pengunjung: nama merek,
+ * cara lain menulisnya (mis. "dana toto"), dan maksudnya (login/daftar) bila memang sering dicari.
+ * Nama lain dilepas lebih dulu bila judul terlalu panjang agar nama dan maksudnya tetap utuh.
  */
-function metaDescriptionOf(entry: DirectoryEntry, pageCount: number, tags: DirectoryTag[]): string {
-    const topics = tags.slice(0, 4).map((tag) => tag.name)
-    const topicText = topics.length > 0 ? ` Topik: ${topics.join(', ')}.` : ''
+function titleCoreOf(entry: DirectoryEntry, detail: EntryDetail): string {
+    if (entry.kind === 'host') {
+        return `${entry.name}: ${entry.links[0].title}`
+    }
 
-    if (entry.description !== '') {
-        const sentence = /[.!?…]$/.test(entry.description)
+    const label =
+        detail.intents.length > 0
+            ? `Link ${detail.intents.join(' & ')} Terbaru`
+            : 'Link Terbaru dan Alamat Situs'
+    const alias = detail.aliases[0]
+    const withAlias = alias === undefined ? null : `${entry.name} (${alias}): ${label}`
+
+    return withAlias !== null && [...withAlias].length <= MAX_TITLE_CORE
+        ? withAlias
+        : `${entry.name}: ${label}`
+}
+
+// Kalimat pembuka halaman situs: nama merek beserta cara lain menulisnya dan jumlah alamatnya.
+function leadOf(entry: DirectoryEntry, detail: EntryDetail): string {
+    const aliasText =
+        detail.aliases.length > 0
+            ? `, juga dicari sebagai ${detail.aliases.map((alias) => `“${alias}”`).join(', ')}`
+            : ''
+
+    return `Link terbaru ${entry.name}${aliasText}: ${entry.links.length} alamat yang terdaftar di ${seo.siteName}.`
+}
+
+/**
+ * Cuplikan Google: kalimat berisi nama merek, jumlah alamat, dan tanggal pembaruan lebih dulu, lalu
+ * deskripsi dari pemiliknya atau topiknya selama masih muat. Entri host memakai deskripsi pemiliknya.
+ */
+function metaDescriptionOf(entry: DirectoryEntry, detail: EntryDetail): string {
+    const topics = detail.tags.slice(0, 4).map((tag) => tag.name)
+    const topicText = topics.length > 0 ? `Topik: ${topics.join(', ')}.` : ''
+    const ownerText =
+        entry.description === '' || /[.!?…]$/.test(entry.description)
             ? entry.description
             : `${entry.description}.`
 
-        return limitText(
-            sentence.length + topicText.length <= MAX_META_DESCRIPTION
-                ? `${sentence}${topicText}`
-                : entry.description,
-            MAX_META_DESCRIPTION
-        )
+    if (entry.kind === 'host' && ownerText !== '') {
+        return limitText(appendIfFits(ownerText, topicText), MAX_META_DESCRIPTION)
     }
 
-    const pagesText = pageCount > 0 ? ` dan ${pageCount} halamannya` : ''
+    const alias = detail.aliases[0] === undefined ? '' : ` (${detail.aliases[0]})`
+    const updated = entry.lastModified
+        .setZone('Asia/Jakarta')
+        .setLocale('id')
+        .toFormat('d LLLL yyyy')
+    const lead = `Link terbaru ${entry.name}${alias}: ${entry.links.length} alamat terdaftar di ${seo.siteName}, diperbarui ${updated}.`
 
-    return limitText(
-        `Link dan alamat ${entry.name}${pagesText} yang terdaftar di ${seo.siteName}.${topicText}`,
-        MAX_META_DESCRIPTION
-    )
+    return limitText(appendIfFits(appendIfFits(lead, ownerText), topicText), MAX_META_DESCRIPTION)
+}
+
+function appendIfFits(text: string, extra: string): string {
+    const joined = extra === '' ? text : `${text} ${extra}`
+
+    return [...joined].length <= MAX_META_DESCRIPTION ? joined : text
 }
 
 function breadcrumbData(base: string, pageUrl: string, crumbs: Crumb[]) {
@@ -410,9 +439,17 @@ function entryData(
     base: string,
     entry: DirectoryEntry,
     crumbs: Crumb[],
-    keywords: string[]
+    detail: EntryDetail
 ): string {
     const pageUrl = `${base}${entry.path}`
+    const keywords = [
+        ...detail.tags.map((tag) => tag.name),
+        ...detail.popularSearches.map((search) => search.keyword),
+    ]
+    const alternateNames = [
+        ...detail.aliases,
+        ...(entry.links.length > 1 ? entry.links.map((link) => link.host) : []),
+    ]
 
     return structuredDataJson({
         '@context': 'https://schema.org',
@@ -433,9 +470,7 @@ function entryData(
                     'name': entry.name,
                     'url': entry.links[0].url,
                     'alternateName':
-                        entry.links.length > 1
-                            ? [...new Set(entry.links.map((link) => link.host))]
-                            : undefined,
+                        alternateNames.length > 0 ? [...new Set(alternateNames)] : undefined,
                 },
             },
             breadcrumbData(base, pageUrl, crumbs),
