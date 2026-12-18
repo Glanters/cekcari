@@ -448,7 +448,7 @@ function entryData(
     ]
     const alternateNames = [
         ...detail.aliases,
-        ...(entry.links.length > 1 ? entry.links.map((link) => link.host) : []),
+        ...(detail.brandHosts.length > 1 ? detail.brandHosts : []),
     ]
 
     return structuredDataJson({

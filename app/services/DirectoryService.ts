@@ -108,6 +108,8 @@ export type EntryDetail = {
     aliases: string[]
     // Label maksud pencarian yang sering diketik bersama nama merek, mis. ["Login", "Daftar"].
     intents: string[]
+    // Host alamat utama milik merek ini; host layanan bersama seperti linklist.bio tidak termasuk.
+    brandHosts: string[]
 }
 
 export type EntryLookup =
@@ -195,7 +197,11 @@ export default class DirectoryService {
             tags,
             popularSearches,
             aliases: aliasesOf(entry, popularSearches),
-            intents: intentsOf(popularSearches),
+            intents: intentsOf([
+                ...popularSearches.map((search) => search.keyword),
+                ...tags.map((tag) => tag.name),
+            ]),
+            brandHosts: brandHostsOf(entry),
             related: await this.relatedTo(entry, domainIds),
         }
     }
@@ -506,16 +512,7 @@ function brandNameOf(title: string, fallback: string): string {
  * nama merek dari judul link pertamanya, dan nama host alamat utama tanpa "www." dan akhiran domain.
  */
 function brandTermsOf(entry: DirectoryEntry): string[] {
-    // Host layanan bersama (mis. linklist.bio) bukan nama merek, jadi hanya host alamat utama yang dipakai.
-    const hostStems = entry.links
-        .filter((link) => !addressKeyOf(link.url, link.host).includes('/'))
-        .map(
-            (link) =>
-                link.host
-                    .toLowerCase()
-                    .replace(/^www\./, '')
-                    .split('.')[0]
-        )
+    const hostStems = brandHostsOf(entry).map((host) => host.replace(/^www\./, '').split('.')[0])
     const names = [
         entry.kind === 'host' ? '' : entry.name,
         brandNameOf(entry.links[0].title, ''),
@@ -525,6 +522,15 @@ function brandTermsOf(entry: DirectoryEntry): string[] {
     return [...new Set(names.map(compactText))].filter(
         (term) => term.length >= MIN_BRAND_TERM_LENGTH
     )
+}
+
+// Host layanan bersama (mis. linklist.bio) bukan nama merek, jadi hanya host alamat utama yang dipakai.
+function brandHostsOf(entry: DirectoryEntry): string[] {
+    const hosts = entry.links
+        .filter((link) => !addressKeyOf(link.url, link.host).includes('/'))
+        .map((link) => link.host.toLowerCase())
+
+    return [...new Set(hosts)]
 }
 
 /**
@@ -540,9 +546,13 @@ function aliasesOf(entry: DirectoryEntry, searches: PopularSearch[]): string[] {
     return [...new Set(aliases)].slice(0, MAX_BRAND_ALIASES)
 }
 
-function intentsOf(searches: PopularSearch[]): string[] {
+/**
+ * Maksud pencarian dari kata kunci pengunjung dan tag yang dipasang pemiliknya, mis. tag
+ * "login latoto" berarti halaman login memang bagian dari situs itu.
+ */
+function intentsOf(phrases: string[]): string[] {
     const words = new Set(
-        searches.flatMap((search) => search.keyword.toLowerCase().split(/[^\p{L}\p{N}]+/u))
+        phrases.flatMap((phrase) => phrase.toLowerCase().split(/[^\p{L}\p{N}]+/u))
     )
 
     return SEARCH_INTENTS.filter((intent) => words.has(intent.word)).map((intent) => intent.label)

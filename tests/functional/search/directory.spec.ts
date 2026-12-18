@@ -178,6 +178,27 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         moved.assertHeader('location', '/situs/hokijitu')
     })
 
+    test('nama lain situs hanya memuat host mereknya, dan tag login/daftar ikut ke judul', async ({
+        client,
+        assert,
+    }) => {
+        const site = await Site.create({ name: 'MEREKKU' })
+        const first = await createDomain({ host: 'merekku1.test', url: 'https://merekku1.test' })
+        const second = await createDomain({ host: 'merekku2.test', url: 'https://merekku2.test' })
+        const shared = await createDomain({
+            host: 'linklist.bio',
+            url: 'https://linklist.bio/merekku',
+        })
+        await joinSite(site, [first, second, shared])
+        await attachTag(first, 'login merekku')
+        await attachTag(first, 'daftar merekku')
+
+        const html = await textOf(client, '/situs/merekku')
+
+        assert.include(html, '"alternateName":["merekku1.test","merekku2.test"]')
+        assert.include(html, '<title>MEREKKU: Link Login &amp; Daftar Terbaru — carikan.id</title>')
+    })
+
     test('kata kunci pencarian yang memuat nama merek tampil sebagai pencarian populer', async ({
         client,
         assert,
