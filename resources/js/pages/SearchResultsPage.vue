@@ -11,6 +11,7 @@ import SearchBox from '@/components/SearchBox.vue';
 import http from '@/lib/http';
 import { getErrorMessage } from '@/lib/apiErrors';
 import { getVisitorSeed } from '@/lib/visitorSeed';
+import { hasOwnResults, needsWebResults } from '@/lib/webResults';
 
 const PER_PAGE = 10;
 
@@ -27,7 +28,7 @@ const isPartial = ref(false);
 const correctedQuery = ref(null);
 const isLoading = ref(false);
 const errorMessage = ref('');
-// Hasil web luar, disambung di bawah situs carikan.id pada halaman pertama dan tampil seperti hasil biasa.
+// Hasil web luar, hanya bila situs yang dicari tidak ada di carikan.id; tampil seperti hasil biasa.
 const webResults = ref([]);
 let latestRequestId = 0;
 
@@ -64,20 +65,13 @@ async function loadResults() {
         }
 
         const payload = response.data.data;
-        const hasOwnResults = payload.items.length > 0 || payload.promoted !== null;
-        // Hasil web disambung di bawah situs carikan.id supaya hasilnya lebih banyak ("bubur ayam" dengan
-        // 2 situs tetap mendapat hasil web). Bila situs carikan.id masih ada di halaman berikutnya, pengunjung
-        // menelusuri itu dulu; nama mirip dan sebagian kata hanya tebakan, jadi tetap disambung.
-        // Kata blokir dari panel tidak pernah ke web.
-        const needsWebResults =
-            payload.allows_web_results &&
-            currentPage.value === 1 &&
-            (payload.pagination.last_page <= 1 || payload.is_fuzzy || payload.is_partial);
+        const hasOwn = hasOwnResults(payload);
+        const needsWeb = needsWebResults(payload, currentPage.value);
         const webKeyword = payload.corrected_query ?? keyword.value;
 
         // Tanpa situs carikan.id, tetap dalam keadaan memuat sampai hasil web datang supaya halaman
         // tidak berkedip menampilkan "belum ada situs" lebih dulu.
-        const webItems = needsWebResults && !hasOwnResults ? await fetchWebResults(webKeyword) : [];
+        const webItems = needsWeb && !hasOwn ? await fetchWebResults(webKeyword) : [];
 
         if (requestId !== latestRequestId) {
             return;
@@ -93,8 +87,8 @@ async function loadResults() {
         correctedQuery.value = payload.corrected_query;
         isLoading.value = false;
 
-        // Situs carikan.id langsung tampil; hasil web menyusul di bawahnya.
-        if (needsWebResults && hasOwnResults) {
+        // Tebakan dari carikan.id langsung tampil; hasil web menyusul di bawahnya.
+        if (needsWeb && hasOwn) {
             const ownHosts = [...payload.items, payload.promoted].filter(Boolean).map((item) => bareHost(item.host));
             const extraItems = await fetchWebResults(webKeyword);
 
