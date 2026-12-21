@@ -142,7 +142,7 @@ test.group('Cek aduan otomatis', (group) => {
 
         await db.from('app_settings').where('key', 'complaints.automatic_check').delete()
         const offline = refresherWith(() => ({ kind: 'unreachable' }))
-        assert.equal(await offline.refresher.checkNext(), 10 * 60_000)
+        assert.equal(await offline.refresher.checkNext(), 2 * 60_000)
         const state = await complaintCheckState()
         assert.equal(state?.condition, 'unreachable')
     })

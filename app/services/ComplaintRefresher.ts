@@ -10,7 +10,7 @@ const MINUTE_MS = 60_000
 const CHECK_INTERVAL_MS = 15_000
 const IDLE_INTERVAL_MS = MINUTE_MS
 const RECHECK_AFTER_MS = 60 * MINUTE_MS
-const UNREACHABLE_PAUSE_MS = 10 * MINUTE_MS
+const UNREACHABLE_PAUSE_MS = 2 * MINUTE_MS
 // Situs yang menolak pembaca otomatis tidak dicoba terus-menerus.
 const REFUSED_PAUSE_MS = 6 * 60 * MINUTE_MS
 

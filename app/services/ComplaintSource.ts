@@ -5,7 +5,8 @@ import type { ComplaintStatus } from '#models/domain'
 const SOURCE_URL = 'https://www.aduankonten.id'
 // Identitas apa adanya: situs sumber berhak mengenali dan menolak pengecek ini, jadi tidak menyamar sebagai browser.
 const USER_AGENT = 'CekCariBot/1.0 (+https://carikan.id)'
-const TIMEOUT_MS = 30_000
+// Situs itu kadang baru menjawab setelah lebih dari 30 detik.
+const TIMEOUT_MS = 60_000
 // Token dan snapshot halaman depan dipakai ulang agar satu pengecekan cukup satu permintaan.
 const HOME_TTL_MS = 10 * 60_000
 const DEFAULT_RATE_LIMIT_MS = 2 * 60_000
