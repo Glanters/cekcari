@@ -6,7 +6,6 @@ import SpaPagesController from '#controllers/SpaPagesController'
 import DirectoryService, {
     type DirectoryEntry,
     type EntryDetail,
-    type DirectoryLink,
     type DirectoryPage,
     MIN_INDEXED_TOPIC_ENTRIES,
     type Paginated,
@@ -27,6 +26,12 @@ const MAX_META_DESCRIPTION = 160
 const PAGE_LINK_RADIUS = 2
 
 type Crumb = { name: string; url: string | null }
+
+type LinkGroup = {
+    title: string
+    description: string
+    links: { url: string; host: string; displayUrl: string; ownTitle: string }[]
+}
 
 /**
  * Halaman publik dari isi database carikan.id: direktori semua situs, satu halaman per situs, dan
@@ -117,8 +122,8 @@ export default class DirectoryPagesController {
             breadcrumbs,
             entry: presentEntry(entry),
             lead: leadOf(entry, detail),
-            links: entry.links.map(presentLink),
-            pages: detail.pages.map(presentPage),
+            linkGroups: linkGroupsOf(entry),
+            pages: presentPages(detail.pages, entry),
             tags: detail.tags.map((tag) => ({ name: tag.name, path: topicPathOf(tag.slug) })),
             related: detail.related.map(presentEntry),
             popularSearches: detail.popularSearches.map((search) => ({
@@ -186,7 +191,7 @@ export default class DirectoryPagesController {
         const basePath = topicPathOf(tag.slug)
         const path = pagedPath(basePath, page)
         const pageSuffix = page > 1 ? ` — halaman ${page}` : ''
-        const heading = `Daftar situs ${tag.name}`
+        const heading = topicHeadingOf(tag.name)
 
         return this.renderList(ctx, {
             seo: {
@@ -281,6 +286,11 @@ function topicPathOf(slug: string): string {
     return `/topik/${encodeURIComponent(slug)}`
 }
 
+// Topik yang namanya sudah diawali "situs" tidak diberi kata itu lagi ("Daftar situs situs terpercaya").
+function topicHeadingOf(name: string): string {
+    return /^situs(\s|$)/i.test(name) ? `Daftar ${name}` : `Daftar situs ${name}`
+}
+
 function paginationOf(result: Paginated<DirectoryEntry>, basePath: string) {
     const numbers = new Set([1, result.lastPage])
 
@@ -325,12 +335,67 @@ function presentEntry(entry: DirectoryEntry) {
     }
 }
 
-function presentLink(link: DirectoryLink) {
-    return { ...link, displayUrl: displayUrlOf(link.url) }
+/**
+ * Alamat dengan deskripsi yang sama (cermin satu situs) digabung menjadi satu kelompok, supaya teksnya
+ * tampil sekali saja: halaman yang mengulang satu paragraf puluhan kali dinilai tipis oleh Google.
+ * Deskripsi yang sudah tampil di pembuka halaman juga tidak diulang.
+ */
+function linkGroupsOf(entry: DirectoryEntry): LinkGroup[] {
+    const groups = new Map<string, LinkGroup>()
+
+    for (const link of entry.links) {
+        const key = comparableText(link.description || link.title)
+        const group = groups.get(key) ?? {
+            title: link.title,
+            description: isSameText(link.description, entry.description) ? '' : link.description,
+            links: [],
+        }
+
+        group.links.push({
+            url: link.url,
+            host: link.host,
+            displayUrl: displayUrlOf(link.url),
+            // Judul hanya ditulis di baris alamat bila menambah keterangan.
+            ownTitle:
+                isSameText(link.title, group.title) || isSameText(link.title, link.host)
+                    ? ''
+                    : link.title,
+        })
+        groups.set(key, group)
+    }
+
+    // Judul yang hanya berisi satu host tidak mewakili alamat lain di kelompoknya.
+    return [...groups.values()].map((group) =>
+        group.links.length > 1 && isSameText(group.title, group.links[0].host)
+            ? { ...group, title: `Alamat lain ${entry.name}` }
+            : group
+    )
 }
 
-function presentPage(page: DirectoryPage) {
-    return { ...page, displayUrl: displayUrlOf(page.url) }
+// Deskripsi halaman yang sama dengan deskripsi lain di halaman ini dikosongkan, judulnya tetap tampil.
+function presentPages(pages: DirectoryPage[], entry: DirectoryEntry) {
+    const shown = new Set(entry.links.map((link) => comparableText(link.description)))
+
+    return pages.map((page) => {
+        const key = comparableText(page.description)
+        const isRepeated = shown.has(key)
+
+        shown.add(key)
+
+        return {
+            ...page,
+            description: isRepeated ? '' : page.description,
+            displayUrl: displayUrlOf(page.url),
+        }
+    })
+}
+
+function isSameText(first: string, second: string): boolean {
+    return comparableText(first) === comparableText(second)
+}
+
+function comparableText(text: string): string {
+    return text.replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
 // Alamat ditampilkan tanpa skema dan garis miring penutup, seperti di kartu hasil pencarian.

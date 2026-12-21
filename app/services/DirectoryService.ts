@@ -310,7 +310,7 @@ export default class DirectoryService {
             [since, terms.map((term) => `%${term}%`), MIN_POPULAR_SEARCHES, MAX_POPULAR_SEARCHES]
         )
 
-        return result.rows.map((row) => ({ keyword: row.keyword, searches: Number(row.searches) }))
+        return mergeSameKeywords(result.rows)
     }
 
     private async domainRows(condition: string, bindings: unknown[]): Promise<DomainRow[]> {
@@ -531,6 +531,24 @@ function brandHostsOf(entry: DirectoryEntry): string[] {
         .map((link) => link.host.toLowerCase())
 
     return [...new Set(hosts)]
+}
+
+/**
+ * Tanda baca salah ketik di ujung kata kunci dibuang (mis. "depobos\\" -> "depobos"), lalu kata kunci
+ * yang menjadi sama dijumlahkan agar tidak tampil dua kali.
+ */
+function mergeSameKeywords(rows: { keyword: string; searches: string }[]): PopularSearch[] {
+    const totals = new Map<string, number>()
+
+    for (const row of rows) {
+        const keyword = row.keyword.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+
+        totals.set(keyword, (totals.get(keyword) ?? 0) + Number(row.searches))
+    }
+
+    return [...totals]
+        .map(([keyword, searches]) => ({ keyword, searches }))
+        .sort((first, second) => second.searches - first.searches)
 }
 
 /**

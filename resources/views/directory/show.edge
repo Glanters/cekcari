@@ -37,20 +37,46 @@
             <section class="mt-10" aria-labelledby="alamat-situs">
                 <h2 id="alamat-situs" class="font-display text-xl font-semibold text-ink-950">Link dan alamat {{ entry.name }}</h2>
                 <ul class="mt-4 grid gap-3">
-                    @each(link in links)
-                        <li class="flex flex-col gap-3 rounded-2xl border border-ink-200/70 bg-surface p-4 shadow-card sm:flex-row sm:items-center sm:justify-between sm:p-5">
-                            <div class="min-w-0">
-                                <h3 class="font-display text-lg leading-snug font-medium break-words text-ink-950">{{ link.title }}</h3>
-                                <p class="mt-0.5 font-mono text-xs break-all text-ink-500">{{ link.displayUrl }}</p>
-                                @if(link.description)
-                                    <p class="mt-2 text-sm leading-relaxed text-ink-600">{{ link.description }}</p>
+                    @each(group in linkGroups)
+                        @if(group.links.length === 1)
+                            <li class="flex flex-col gap-3 rounded-2xl border border-ink-200/70 bg-surface p-4 shadow-card sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                                <div class="min-w-0">
+                                    <h3 class="font-display text-lg leading-snug font-medium break-words text-ink-950">{{ group.title }}</h3>
+                                    <p class="mt-0.5 font-mono text-xs break-all text-ink-500">{{ group.links[0].displayUrl }}</p>
+                                    @if(group.description)
+                                        <p class="mt-2 text-sm leading-relaxed text-ink-600">{{ group.description }}</p>
+                                    @end
+                                </div>
+                                <a href="{{ group.links[0].url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-start rounded-full bg-brand-300 px-5 font-display text-sm font-semibold text-ink-950 transition hover:bg-brand-200 sm:self-center">
+                                    Kunjungi
+                                    <span class="sr-only">{{ group.links[0].host }}</span>
+                                </a>
+                            </li>
+                        @else
+                            {{-- Cermin satu situs: judul dan deskripsinya sekali, lalu semua alamatnya. --}}
+                            <li class="rounded-2xl border border-ink-200/70 bg-surface p-4 shadow-card sm:p-5">
+                                <h3 class="font-display text-lg leading-snug font-medium break-words text-ink-950">{{ group.title }}</h3>
+                                <p class="mt-0.5 text-sm text-ink-500">{{ group.links.length }} alamat</p>
+                                @if(group.description)
+                                    <p class="mt-2 text-sm leading-relaxed text-ink-600">{{ group.description }}</p>
                                 @end
-                            </div>
-                            <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-start rounded-full bg-brand-300 px-5 font-display text-sm font-semibold text-ink-950 transition hover:bg-brand-200 sm:self-center">
-                                Kunjungi
-                                <span class="sr-only">{{ link.host }}</span>
-                            </a>
-                        </li>
+                                <ul class="mt-4 grid gap-2 sm:grid-cols-2">
+                                    @each(link in group.links)
+                                        <li class="min-w-0">
+                                            <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="group flex h-full min-h-12 items-center justify-between gap-3 rounded-xl border border-ink-200/70 px-3.5 py-2 transition hover:border-brand-300">
+                                                <span class="min-w-0">
+                                                    <span class="block font-mono text-sm break-all text-ink-900">{{ link.displayUrl }}</span>
+                                                    @if(link.ownTitle)
+                                                        <span class="mt-0.5 block text-xs leading-snug break-words text-ink-500">{{ link.ownTitle }}</span>
+                                                    @end
+                                                </span>
+                                                <span class="shrink-0 font-display text-sm font-semibold text-brand-700 group-hover:underline">Kunjungi</span>
+                                            </a>
+                                        </li>
+                                    @end
+                                </ul>
+                            </li>
+                        @end
                     @end
                 </ul>
             </section>

@@ -87,6 +87,51 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         assert.include(html, '"item":"https://cekcari.com/situs"')
     })
 
+    test('alamat cermin berbagi satu deskripsi yang hanya tampil sekali, semua alamatnya tetap ada', async ({
+        client,
+        assert,
+    }) => {
+        const site = await Site.create({ name: 'Cermin' })
+        const mainText = 'Teks pembuka yang dipakai semua cermin.'
+        const otherText = 'Teks kedua milik dua alamat lain.'
+        const domains = []
+
+        for (const [host, title, description] of [
+            ['cermin1.test', 'Cermin Utama', mainText],
+            ['cermin2.test', 'Cermin Utama', mainText],
+            ['cermin3.test', 'Cermin Cadangan', mainText],
+            ['cermin4.test', 'cermin4.test', otherText],
+            ['cermin5.test', 'cermin5.test', otherText],
+            ['cermin6.test', 'Cermin Tunggal', 'Teks ketiga.'],
+        ]) {
+            domains.push(await createDomain({ host, url: `https://${host}`, title, description }))
+        }
+        await joinSite(site, domains)
+        await createPage(domains[0], {
+            url: 'https://cermin1.test/promo',
+            title: 'Promo Cermin',
+            description: mainText,
+            content: '',
+        })
+
+        const html = await textOf(client, '/situs/cermin')
+        const body = html.slice(html.indexOf('<main'), html.indexOf('</main>'))
+        const countOf = (text: string) => body.split(text).length - 1
+
+        assert.equal(countOf(mainText), 1)
+        assert.equal(countOf(otherText), 1)
+        assert.equal(countOf('Teks ketiga.'), 1)
+        assert.equal(countOf('Cermin Utama'), 1)
+        // Judul yang berbeda tetap ditulis di baris alamatnya.
+        assert.equal(countOf('Cermin Cadangan'), 1)
+        assert.include(body, 'Promo Cermin')
+        assert.match(body, /<h3[^>]*>Alamat lain Cermin<\/h3>/)
+
+        for (const domain of domains) {
+            assert.equal(countOf(`href="${domain.url}"`), 1)
+        }
+    })
+
     test('link tanpa situs punya halaman per host, dan alamat lain dialihkan ke alamat bakunya', async ({
         client,
         assert,
@@ -225,6 +270,9 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         await recordSearch('dingdongtogel login', 7)
         await recordSearch('ding dong togel', 4)
         await recordSearch('link ding dong togel', 3)
+        // Salah ketik di ujung kata kunci tidak ikut tampil sebagai nama lain.
+        await recordSearch('ding dong togel\\', 2)
+        await recordSearch('dingdongtogel\\', 2)
         await recordSearch('dingdong88 alternatif', 2)
         // Hanya sekali dicari, terlalu lama, atau tidak memuat nama merek: tidak ditampilkan.
         await recordSearch('dingdongtogel rahasia', 1)
@@ -253,6 +301,8 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         )
         assert.include(html, 'Link terbaru DINGDONGTOGEL, juga dicari sebagai “ding dong togel”')
         assert.include(html, '"alternateName":["ding dong togel"]')
+        assert.notInclude(html, 'togel\\')
+        assert.equal(html.split('>ding dong togel</a>').length - 1, 1)
 
         // Judul yang terlalu panjang melepas nama lain lebih dulu, bukan memotong maksud pencariannya.
         await recordSearch('daftar dingdongtogel', 2)
@@ -364,6 +414,24 @@ test.group('Direktori situs untuk mesin pencari', (group) => {
         )
 
         assert.equal(await statusOf(client, '/topik/tidak-ada'), 404)
+    })
+
+    test('topik yang namanya diawali "situs" tidak menulis kata itu dua kali', async ({
+        client,
+        assert,
+    }) => {
+        const first = await createDomain({ host: 'resmi-a.test', url: 'https://resmi-a.test' })
+        const second = await createDomain({ host: 'resmi-b.test', url: 'https://resmi-b.test' })
+        const tag = await attachTag(first, 'situs terpercaya')
+        await second.related('tags').attach([tag.id])
+
+        const html = await textOf(client, `/topik/${tag.slug}`)
+
+        assert.include(
+            html,
+            '<title>Daftar situs terpercaya: 2 situs dan link terbaru — carikan.id</title>'
+        )
+        assert.notInclude(html, 'situs situs')
     })
 
     test('teks dari database di-escape di HTML maupun di data terstruktur', async ({

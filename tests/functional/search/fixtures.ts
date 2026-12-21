@@ -20,7 +20,7 @@ type DomainAttributes = Partial<
     >
 >
 
-type PageAttributes = Pick<Page, 'url' | 'title' | 'content'>
+type PageAttributes = Pick<Page, 'url' | 'title' | 'content'> & Partial<Pick<Page, 'description'>>
 
 /**
  * Data uji pencarian: setiap domain butuh pemilik, dan link-nya harus unik selama belum dihapus.
