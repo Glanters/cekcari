@@ -33,7 +33,8 @@ export default class AppSetting extends BaseModel {
         return setting === null ? defaultValue : setting.value
     }
 
-    static async store(key: string, value: unknown, changedById: number): Promise<void> {
+    // changedById null untuk nilai yang ditulis sistem, bukan pengguna.
+    static async store(key: string, value: unknown, changedById: number | null): Promise<void> {
         const setting = (await AppSetting.findBy('key', key)) ?? new AppSetting()
 
         setting.key = key

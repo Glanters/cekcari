@@ -60,6 +60,19 @@ Superadmin mengelompokkan link ke dalam **situs** (mis. "Indrabet") lalu membagi
 - Link lama yang belum masuk situs tetap dikelola pemiliknya. Superadmin memasukkannya ke situs dari halaman detail link (kartu **Situs** → *Pindahkan*).
 - Menghapus situs tidak menghapus linknya: link dilepas dari situs dan kembali dikelola pemiliknya.
 
+## Aduan (khusus superadmin)
+
+Menu **Aduan** menampilkan semua link beserta rekapannya: ada aduan, tidak ada aduan, belum dicek, dan terblokir Nawala. Kartu rekapan sekaligus menjadi saringan tabel.
+
+- **Status Nawala** terisi otomatis dari pengecekan berkala (lihat `NAWALA_API_URL`).
+- **Status aduan otomatis** diisi worker antrean (`cekcari-queue`): satu domain per 15 detik ke aduankonten.id, yang belum pernah atau paling lama tidak dicek lebih dulu, dan tiap domain paling cepat diulang setelah 1 jam.
+- **Bila pengecekan otomatis tertahan**, keadaannya tampil di atas tabel dan status link tidak berubah. Pengecek memperkenalkan diri apa adanya (`CekCariBot`) dan tidak mengakali pemeriksaan bot; bila ditolak, dicoba lagi 6 jam kemudian.
+- **Status aduan manual:** tombol **Cek** menyalin alamat link dan membuka [aduankonten.id](https://www.aduankonten.id/) di tab baru, lalu superadmin menandai **Ada aduan** atau **Tidak ada**. Hasil otomatis yang lebih baru menggantikannya.
+- **Membaca hasilnya:** pesan "Sudah ada yang melaporkan konten ini!" berarti ada aduan (situs itu tidak menampilkan jumlahnya). Formulir "Buat Laporan Konten" berarti belum ada; tutup tabnya dan jangan dikirim, karena mengirimnya berarti melaporkan link sendiri.
+- **Notifikasi Telegram** dikirim lewat antrean saat link berubah menjadi ada aduan. Token bot dan ID chat diisi superadmin lewat tombol **Notifikasi Telegram** di menu Aduan; token disimpan terenkripsi dengan `APP_KEY` dan tidak pernah dikirim kembali ke browser. Bila `APP_KEY` berganti, token perlu diisi ulang.
+- Mencatat hasil cek tidak mengubah `updated_at` link, sehingga tanggal "Diperbarui" di halaman publik dan `lastmod` sitemap tidak bergeser.
+- Izinnya `complaints.manage` (peran superadmin); API: `GET /api/v1/domain-complaints`, `PUT /api/v1/domains/{id}/complaint`, `GET|PUT|DELETE /api/v1/telegram-settings`, dan `POST /api/v1/telegram-settings/test-messages`.
+
 ## Urutan hasil dan promosi
 
 - **Rolling:** halaman pencarian mengirim `seed` acak milik pengunjung (disimpan di `sessionStorage`, berganti tiap 30 menit). Hasil diurutkan `md5(id || seed)`, jadi tiap pengunjung melihat urutan berbeda tetapi halaman 2, 3, dst. tetap konsisten. Tanpa `seed` (pemanggil API langsung) hasil diurutkan menurut kecocokan.

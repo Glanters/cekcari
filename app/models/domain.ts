@@ -19,6 +19,9 @@ export type CrawlStatus = (typeof CRAWL_STATUSES)[number]
 export const NAWALA_STATUSES = ['safe', 'blocked'] as const
 export type NawalaStatus = (typeof NAWALA_STATUSES)[number]
 
+export const COMPLAINT_STATUSES = ['reported', 'clear'] as const
+export type ComplaintStatus = (typeof COMPLAINT_STATUSES)[number]
+
 export default class Domain extends BaseModel {
     @column({ isPrimary: true })
     declare id: number
@@ -65,6 +68,17 @@ export default class Domain extends BaseModel {
     @column.dateTime()
     declare nawalaCheckedAt: DateTime | null
 
+    // Hasil cek aduan di aduankonten.id, dari pengecekan otomatis atau superadmin; null bila belum pernah dicek.
+    @column()
+    declare complaintStatus: ComplaintStatus | null
+
+    @column.dateTime()
+    declare complaintCheckedAt: DateTime | null
+
+    // Kosong bila hasilnya dari pengecekan otomatis, bukan dicatat superadmin.
+    @column()
+    declare complaintCheckedBy: number | null
+
     // Terisi bila pemilik mengubah judul/deskripsi/tag sendiri; crawl berkala lalu tidak menimpanya.
     @column.dateTime()
     declare titleEditedAt: DateTime | null
@@ -93,6 +107,9 @@ export default class Domain extends BaseModel {
 
     @belongsTo(() => User)
     declare user: BelongsTo<typeof User>
+
+    @belongsTo(() => User, { foreignKey: 'complaintCheckedBy' })
+    declare complaintChecker: BelongsTo<typeof User>
 
     @belongsTo(() => Site)
     declare site: BelongsTo<typeof Site>

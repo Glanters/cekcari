@@ -1,6 +1,7 @@
 import router from '@adonisjs/core/services/router'
 import { domains } from '#config/cekcari'
 import { middleware } from '#start/kernel'
+import { throttleRemoteFetch } from '#start/limiter'
 
 const UsersController = () => import('#controllers/UsersController')
 const UserActivationsController = () => import('#controllers/UserActivationsController')
@@ -9,9 +10,12 @@ const UserTwoFactorsController = () => import('#controllers/UserTwoFactorsContro
 const SecuritySettingsController = () => import('#controllers/SecuritySettingsController')
 const IpWhitelistEntriesController = () => import('#controllers/IpWhitelistEntriesController')
 const BlockedKeywordsController = () => import('#controllers/BlockedKeywordsController')
+const DomainComplaintsController = () => import('#controllers/DomainComplaintsController')
+const TelegramSettingsController = () => import('#controllers/TelegramSettingsController')
 
 /**
- * Khusus superadmin; izin (manage-users / manage-security / blocked_keywords.manage) diperiksa di setiap controller.
+ * Khusus superadmin; izin (manage-users / manage-security / blocked_keywords.manage /
+ * complaints.manage) diperiksa di setiap controller.
  */
 router
     .group(() => {
@@ -37,6 +41,16 @@ router
         router
             .delete('blocked-keywords/:id', [BlockedKeywordsController, 'destroy'])
             .where('id', router.matchers.number())
+        router.get('domain-complaints', [DomainComplaintsController, 'index'])
+        router
+            .put('domains/:id/complaint', [DomainComplaintsController, 'update'])
+            .where('id', router.matchers.number())
+        router.get('telegram-settings', [TelegramSettingsController, 'show'])
+        router.put('telegram-settings', [TelegramSettingsController, 'update'])
+        router.delete('telegram-settings', [TelegramSettingsController, 'destroy'])
+        router
+            .post('telegram-settings/test-messages', [TelegramSettingsController, 'sendTest'])
+            .use(throttleRemoteFetch)
     })
     .prefix('/api/v1')
     .domain(domains.panel)

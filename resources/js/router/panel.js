@@ -67,6 +67,12 @@ const routes = [
                 component: () => import('@/pages/BlockedKeywordPage.vue'),
                 meta: { title: 'Kata blokir', requiresSuperadmin: true },
             },
+            {
+                path: 'aduan',
+                name: 'complaints',
+                component: () => import('@/pages/ComplaintListPage.vue'),
+                meta: { title: 'Aduan', requiresSuperadmin: true },
+            },
         ],
     },
     {

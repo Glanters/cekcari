@@ -54,7 +54,7 @@ pm2 save
 | Proses PM2 | Isi |
 |---|---|
 | `cekcari-web` | Aplikasi web (hanya localhost; publik lewat Nginx) |
-| `cekcari-queue` | Worker antrean PostgreSQL: crawl situs dan crawl ulang mingguan |
+| `cekcari-queue` | Worker antrean PostgreSQL: crawl situs, crawl ulang mingguan, cek Nawala, cek aduan, dan notifikasi Telegram |
 | `cekcari-openserp` | Server OpenSERP untuk hasil web (hanya ada bila langkah 6 dikerjakan; hanya localhost) |
 
 ## 5. Nginx dan sertifikat

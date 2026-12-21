@@ -29,6 +29,8 @@ export const PERMISSIONS = {
     manageSites: 'sites.manage',
     // Kata kunci yang pencariannya tidak mengambil hasil web OpenSERP.
     manageBlockedKeywords: 'blocked_keywords.manage',
+    // Menu Aduan: melihat semua link dan mencatat hasil cek aduannya.
+    manageComplaints: 'complaints.manage',
 } as const
 
 export type PermissionName = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

@@ -28,9 +28,11 @@ export default class QueueWork extends BaseCommand {
 
         const worker = new QueueWorker(QUEUE_JOBS)
         const { default: NawalaRefresher } = await import('#services/NawalaRefresher')
+        const { default: ComplaintRefresher } = await import('#services/ComplaintRefresher')
 
         const domainService = await this.app.container.make(DomainService)
         const nawalaRefresher = await this.app.container.make(NawalaRefresher)
+        const complaintRefresher = await this.app.container.make(ComplaintRefresher)
         let isStopping = false
         let lastRecrawlCheckAt = 0
 
@@ -67,6 +69,16 @@ export default class QueueWork extends BaseCommand {
 
         const stopSignal = new AbortController()
 
+        const sleepUntilStopped = async (durationMs: number) => {
+            try {
+                await sleep(durationMs, undefined, { signal: stopSignal.signal })
+            } catch (error) {
+                if ((error as { name?: string }).name !== 'AbortError') {
+                    throw error
+                }
+            }
+        }
+
         // Berjalan terpisah dari antrean: cek ke API bisa lama dan tidak boleh menahan crawl.
         const refreshNawalaLoop = async () => {
             while (!isStopping) {
@@ -84,28 +96,38 @@ export default class QueueWork extends BaseCommand {
                     )
                 }
 
+                await sleepUntilStopped(
+                    Math.max(0, NAWALA_CHECK_INTERVAL_MS - (Date.now() - startedAt))
+                )
+            }
+        }
+
+        // Terpisah dari antrean karena jedanya panjang: aduankonten.id membatasi permintaan per menit.
+        const refreshComplaintsLoop = async () => {
+            while (!isStopping) {
+                let pauseMs = ERROR_SLEEP_MS
+
                 try {
-                    await sleep(
-                        Math.max(0, NAWALA_CHECK_INTERVAL_MS - (Date.now() - startedAt)),
-                        undefined,
-                        { signal: stopSignal.signal }
-                    )
+                    pauseMs = await complaintRefresher.checkNext()
                 } catch (error) {
-                    if ((error as { name?: string }).name !== 'AbortError') {
-                        throw error
-                    }
+                    this.logger.error(
+                        `Cek aduan gagal: ${error instanceof Error ? error.message : String(error)}`
+                    )
                 }
+
+                await sleepUntilStopped(pauseMs)
             }
         }
 
         const running = loop()
         const nawalaRunning = refreshNawalaLoop()
+        const complaintsRunning = refreshComplaintsLoop()
 
         // Pekerjaan yang sedang berjalan diselesaikan dulu sebelum koneksi basis data ditutup.
         this.app.terminating(async () => {
             isStopping = true
             stopSignal.abort()
-            await Promise.all([running, nawalaRunning])
+            await Promise.all([running, nawalaRunning, complaintsRunning])
         })
         this.app.listenIf(!this.app.managedByPm2, 'SIGINT', () => this.app.terminate())
         this.logger.info('Worker antrean berjalan. Tekan Ctrl+C untuk berhenti.')

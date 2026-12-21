@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Ban, BarChart3, FolderOpen, Globe, LogOut, ShieldCheck, Users } from 'lucide-vue-next';
+import { Ban, BarChart3, Flag, FolderOpen, Globe, LogOut, ShieldCheck, Users } from 'lucide-vue-next';
 import AppLogo from '@/components/AppLogo.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
@@ -20,9 +20,22 @@ const NAV_ITEMS = [
     { label: 'Pengguna', icon: Users, to: { name: 'users.index' }, section: 'users.', isSuperadminOnly: true },
     { label: 'Keamanan', icon: ShieldCheck, to: { name: 'security' }, section: 'security', isSuperadminOnly: true },
     { label: 'Kata blokir', icon: Ban, to: { name: 'blocked-keywords' }, section: 'blocked-keywords', isSuperadminOnly: true },
+    { label: 'Aduan', icon: Flag, to: { name: 'complaints' }, section: 'complaints', isSuperadminOnly: true },
 ];
 
 const visibleNavItems = computed(() => NAV_ITEMS.filter((item) => !item.isSuperadminOnly || authStore.isSuperadmin));
+
+// Sampai enam menu berlabel masih muat di samping logo pada layar xl. Tujuh menu superadmin baru muat
+// di layar 2xl; di bawah itu cukup ikon, supaya halaman tidak bergeser ke samping.
+const MAX_LABELED_ITEMS_ON_XL = 6;
+const labelClass = computed(() =>
+    visibleNavItems.value.length > MAX_LABELED_ITEMS_ON_XL ? 'hidden whitespace-nowrap 2xl:inline' : 'hidden whitespace-nowrap xl:inline',
+);
+
+// Deretan ikon superadmin tidak muat sebaris dengan logo dan tombol keluar di bawah layar lg,
+// jadi di sana menu turun ke baris kedua selebar layar. Menu member yang sedikit tetap sebaris.
+const MAX_INLINE_ITEMS_ON_SMALL = 4;
+const isNavCrowded = computed(() => visibleNavItems.value.length > MAX_INLINE_ITEMS_ON_SMALL);
 
 // Daftar dan detail domain sama-sama berada di menu "Domain saya".
 function isActiveSection(item) {
@@ -56,10 +69,17 @@ async function logout() {
 <template>
     <div class="flex min-h-dvh flex-col">
         <header class="bg-ink-950">
-            <div class="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+            <div
+                class="mx-auto flex min-h-16 max-w-6xl items-center gap-x-3 px-4 sm:gap-x-6 sm:px-6"
+                :class="{ 'flex-wrap gap-y-1 py-2 lg:flex-nowrap lg:py-0': isNavCrowded }"
+            >
                 <AppLogo tone="light" is-mark-only-on-mobile />
 
-                <nav class="flex items-center gap-1" aria-label="Menu panel">
+                <nav
+                    class="flex items-center gap-1"
+                    :class="{ 'order-last w-full justify-between lg:order-none lg:w-auto lg:justify-start': isNavCrowded }"
+                    aria-label="Menu panel"
+                >
                     <RouterLink
                         v-for="item in visibleNavItems"
                         :key="item.label"
@@ -71,8 +91,7 @@ async function logout() {
                         :title="item.label"
                     >
                         <component :is="item.icon" class="size-4" aria-hidden="true" />
-                        <!-- Enam menu superadmin baru muat berlabel di samping logo dan keterangannya pada layar xl; di bawahnya cukup ikon. -->
-                        <span class="hidden whitespace-nowrap xl:inline">{{ item.label }}</span>
+                        <span :class="labelClass">{{ item.label }}</span>
                     </RouterLink>
                 </nav>
 

@@ -3,7 +3,7 @@ import type Domain from '#models/domain'
 import type User from '#models/user'
 import { canManageDomain, findPanelDomain } from '#services/domainAccess'
 
-function isoOf(value: DateTime | null): string | null {
+export function isoOf(value: DateTime | null): string | null {
     return value?.toISO({ suppressMilliseconds: true }) ?? null
 }
 
