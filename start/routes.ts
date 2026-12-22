@@ -7,6 +7,7 @@ import '#start/routes/panelDomains'
 import '#start/routes/panelSites'
 import '#start/routes/panelAdmin'
 import '#start/routes/panelStatistics'
+import '#start/routes/integrations'
 import '#start/routes/pages'
 
 import router from '@adonisjs/core/services/router'

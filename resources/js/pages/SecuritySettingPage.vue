@@ -5,6 +5,7 @@ import { CircleAlert, ShieldCheck, ShieldOff } from 'lucide-vue-next';
 import AppButton from '@/components/AppButton.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
+import IntegrationTokenCard from '@/components/IntegrationTokenCard.vue';
 import IpWhitelistCard from '@/components/IpWhitelistCard.vue';
 import http from '@/lib/http';
 import { getErrorMessage } from '@/lib/apiErrors';
@@ -66,7 +67,7 @@ onMounted(loadSettings);
             <div class="pointer-events-none absolute inset-0 -z-10 bg-grid-fade" aria-hidden="true" />
             <div class="mx-auto max-w-6xl px-4 pt-10 pb-12 sm:px-6 sm:pt-14 sm:pb-14">
                 <h1 id="security-heading" class="font-display text-3xl font-semibold tracking-tight text-ink-50 sm:text-4xl">Keamanan</h1>
-                <p class="mt-2 max-w-2xl text-ink-400">Atur cara semua pengguna masuk ke panel carikan.id.</p>
+                <p class="mt-2 max-w-2xl text-ink-400">Atur cara semua pengguna masuk ke panel carikan.id dan akses aplikasi lain.</p>
             </div>
         </section>
 
@@ -129,6 +130,8 @@ onMounted(loadSettings);
                 </section>
 
                 <IpWhitelistCard :settings="settings" @settings-updated="settings = $event" />
+
+                <IntegrationTokenCard />
             </div>
         </div>
 

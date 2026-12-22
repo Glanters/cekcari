@@ -25,4 +25,5 @@ export const middleware = router.named({
     auth: () => import('#middleware/AuthMiddleware'),
     active: () => import('#middleware/EnsureUserIsActiveMiddleware'),
     ipWhitelist: () => import('#middleware/EnsureIpIsWhitelistedMiddleware'),
+    integrationToken: () => import('#middleware/IntegrationTokenMiddleware'),
 })

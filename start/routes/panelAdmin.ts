@@ -12,6 +12,7 @@ const IpWhitelistEntriesController = () => import('#controllers/IpWhitelistEntri
 const BlockedKeywordsController = () => import('#controllers/BlockedKeywordsController')
 const DomainComplaintsController = () => import('#controllers/DomainComplaintsController')
 const TelegramSettingsController = () => import('#controllers/TelegramSettingsController')
+const IntegrationTokensController = () => import('#controllers/IntegrationTokensController')
 
 /**
  * Khusus superadmin; izin (manage-users / manage-security / blocked_keywords.manage /
@@ -31,6 +32,9 @@ router
             .where('id', router.matchers.number())
         router.get('security-settings', [SecuritySettingsController, 'show'])
         router.put('security-settings', [SecuritySettingsController, 'update'])
+        router.get('integration-token', [IntegrationTokensController, 'show'])
+        router.post('integration-token', [IntegrationTokensController, 'store'])
+        router.delete('integration-token', [IntegrationTokensController, 'destroy'])
         router.get('ip-whitelist-entries', [IpWhitelistEntriesController, 'index'])
         router.post('ip-whitelist-entries', [IpWhitelistEntriesController, 'store'])
         router
